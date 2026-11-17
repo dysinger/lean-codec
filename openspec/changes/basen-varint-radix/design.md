@@ -139,13 +139,25 @@ radix, which is exactly the distinction `ServesDigits` vs `IsRadix` encodes.
 **Decision.** `BaseN/Varint.lean` defines:
 
 ```lean
--- a maximal run of high-bit-set bytes, then one terminator byte
-def varintRun  : Run ...                       -- takeWhile highBitSet + the terminator
-def varintValue (bs : List UInt8) : Option Nat -- fold the 7-bit groups, LSB first
-theorem varint_roundtrip ...
+-- what landed (an earlier draft of this block said `Run ...` and `varint_roundtrip`,
+-- neither of which exists — the surface is plain recursion and the law is a value
+-- roundtrip; see D3's note below)
+def varintRun   : List UInt8 → Option (List UInt8 × UInt8) -- members + terminator
+def varintValue (bs : List UInt8) : Option Nat             -- fold the 7-bit groups, LSB first
+def varintEncode (n : Nat) : List UInt8                    -- canonical LEB128
+theorem varintValue_varintEncode (n : Nat) :                 -- the VALUE roundtrip
+    varintValue (varintEncode n) = some n
 ```
 
 and **does not** claim `varintValue = toNat 128`.
+
+**What the repetition layer could not give, measured (reviewer pass 2, W-9; re-measured by
+`basen-varint-radix` §10.5).** `codec`'s derived run is `takeWhile p` with no terminator
+concept, and **no `Run`-then-terminator composition exists** in either package —
+`#check @Codec.satisfy` from `import BaseN.Varint` fails outright. So the run is a plain
+`List UInt8` recursion here, not a `Run` value, and the ADDED requirement records that
+absence instead of asserting a composition. Writing the composition is a separate change;
+this one is not blocked on it and must not pretend otherwise.
 
 **Why not `toNat 128`.** `toNat b ds` is `Σ dᵢ · bⁱ` in most-significant-first order with
 the _last_ digit carrying weight `b⁰`. LEB128 is the opposite: least-significant group
@@ -160,7 +172,13 @@ reviewer's pass 1 (V-1) caught it.** Measured, for the 7-bit groups of a byte li
 [0x81,0x81,0x01]    groups [1,1,1]   toNat 128 = 16513    LEB128 = 16513    AGREE
 [0x80,0x80,0x01]    groups [0,0,1]   toNat 128 = 1        LEB128 = 16384    DIVERGE
 [0xFF,0xFF,0xFF,0x7F] groups [127,127,127,127]  = 268435455 both           AGREE
+[0x81,0x00]         groups [1,0]     toNat 128 = 128      LEB128 = 1        DIVERGE
 ```
+
+**Every row's left column is a `List UInt8` and its `groups` column is a `List Nat`** —
+they are different objects, and a draft of this table spliced them: `[0x80,0x80,0x01]` as
+_bytes_ has groups `[0,0,1]`, while `[0x80,0x80,0x80]` as bytes has groups `[0,0,0]` and
+`toNat 128` of it is `some 0`. The measured values themselves are unchanged.
 
 So the two folds agree whenever the group list is **palindromic** (including all-equal),
 which is why the "obvious" witnesses prove equality. The correct witness, and the one
@@ -170,6 +188,15 @@ three groups gives **1**. The two functions are not merely "different by a conve
 `toNat` reads a _fixed-width_ digit string left-to-right and LEB128 reads a _terminated_
 run right-to-left, and the divergence shows at the first vector where the leading group is
 zero.
+
+**The criterion admits more than one witness, and the choice among them is stated.**
+`[0x81,0x00]` (groups `[1,0]`) diverges too, and at two elements rather than three — the
+simplest non-palindromic case. `[0x80,0x80,0x01]` is chosen as _the_ witness because it is
+LEB128's own canonical spelling of a real value (`16384`), which is the row a reader would
+test against an independent implementation; both are pinned as theorems so neither can be
+"simplified" away. An earlier draft of this paragraph said the second witness agreed,
+which was false; a later one implied the palindromic criterion was the reason no smaller
+witness existed, which is also false — it is the reason an all-equal one does not work.
 
 **This is the decision the proposal's Shape A got wrong**, and it stands on the corrected
 witness: `numeralIso 128` would give a bijection `Nat ↔ canonical base-128 numeral`, and a

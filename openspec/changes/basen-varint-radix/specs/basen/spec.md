@@ -46,8 +46,10 @@ of the conformance table claims a theorem the corresponding declaration does not
 - **THEN** it returns `none` at an input where case is the **only** reason for rejection
   (an even-length input asserting the arithmetic is even, so the arity gate cannot be the
   cause), and this is **not** a conformance divergence because the strict decoder is
-  conformant without case tolerance. The earlier "a case-insensitive alphabet would break
-  `Unambiguous`" rationale is withdrawn: the constraint is the canonicality of encode.
+  conformant without case tolerance — §8 says decoders _MAY_ accept lowercase, so a
+  decoder that does not is within the standard. The earlier "a case-insensitive alphabet
+  would break `Unambiguous`" rationale is withdrawn: the constraint is the canonicality of
+  encode.
 
 #### Scenario: The encoder emits a normal form (the layer's obligation)
 
@@ -61,8 +63,11 @@ of the conformance table claims a theorem the corresponding declaration does not
 
 - **WHEN** the case pre-pass is applied
 - **THEN** it maps `a`–`z` **up** to `A`–`Z` (so the canonical uppercase encoding is a
-  fixed point) and is idempotent (`upperByte_idem`, `upperBytes_idem`), which is the
-  `Normalizer` law that makes the quotient type well-formed.
+  fixed point) and is idempotent (`upperByte_idem`, `upperBytes_idem`), which is what
+  makes it a `Codec.Normalizer` (`upperNormalizer`) — the mechanism the tolerant decoder
+  composes, supplied from `codec`. There is **no quotient type in this base**: the case
+  pre-pass is applied outside the strict `Iso` and never enters it, so no `Normal` object
+  is constructed here.
 
 #### Scenario: The conforming decoder inverts the encoder
 
@@ -163,7 +168,12 @@ below has one element for them.
 Where a format's numeral has its width determined by a **byte property** rather than by
 position, the package SHALL serve it as a run with a terminator, not as a positional radix.
 
-The run SHALL be expressed with the established repetition layer.
+The run's **shape** SHALL be a maximal high-bit-set prefix followed by its terminator,
+and the package SHALL state that no `Run`-then-terminator composition is available in the
+repetition layer, so the run is not expressed through it. `codec`'s derived run is a
+`takeWhile` with no terminator and no composition of the two exists; asserting the shape
+while claiming a composition the layer cannot express would be a `SHALL` the code cannot
+meet, and this requirement records the measurement rather than the aspiration.
 
 The fold's domain SHALL be the numeral's **members followed by its terminator**, high bits
 masked — not the members alone. The package SHALL NOT claim such a numeral's value is its
@@ -179,20 +189,23 @@ positional fold at any radix.
 
 ### Requirement: A terminated numeral's fold is pinned before it is proved
 
-The shift-fold of a terminator-delimited numeral SHALL be evaluated on the format's own
-boundary vectors before any law about it is stated, so that a convention that happens to
-agree with the positional fold on a given vector cannot be mistaken for the same function.
+The package SHALL state, as **theorems**, both the format's boundary vectors at which the
+shift-fold and the positional fold agree and a vector at which they **disagree**, so that
+a definition that happens to agree with the positional fold on a given vector cannot be
+mistaken for the same function.
 
-The package SHALL record the vector on which the two conventions **disagree**, and SHALL
-NOT rely on their agreement at any vector.
+The package SHALL NOT rely on their agreement at any vector. The disagreement SHALL be
+stated as a theorem rather than recorded in prose, because a prose record of a measurement
+is not a check.
 
 #### Scenario: The value is a shifting fold, not a positional one
 
 - **WHEN** the numeral's seven-bit groups — the members **and** the terminator, high bits
   masked — are folded to a number
 - **THEN** each group is shifted by seven times its position from the **least** significant
-  end, so that `[0x81, 0x01]` gives the groups `[1, 1]` and the value `129`; the value is
-  stated by a dedicated fold, not by the positional `toNat` at any radix.
+  end, so that the byte list `[0x81, 0x01]` gives the group list `[1, 1]` (a `List Nat`,
+  `group` of each byte) and the value `129`; the value is stated by a dedicated fold, not by
+  the positional `toNat` at any radix.
 
 #### Scenario: The terminator's bits are part of the value
 
@@ -204,8 +217,11 @@ NOT rely on their agreement at any vector.
 #### Scenario: The folds are shown to differ where they differ
 
 - **WHEN** the record of agreement is stated
-- **THEN** it names a vector where the two conventions give different numbers — the
-  canonical encoding of `16384` is `[0x80, 0x80, 0x01]`, whose groups `[0, 0, 1]` fold to
-  `1` positionally and `16384` as a shift-fold — because the two folds agree whenever the
-  group list is palindromic, so an all-equal-group witness would prove the opposite of the
-  claim.
+- **THEN** it names a vector where the two **definitions** give different numbers. The
+  byte list and its group list are different objects and SHALL be labelled as such: the
+  canonical encoding of `16384` is the byte list `[0x80, 0x80, 0x01]`, whose **group**
+  list is `[0, 0, 1]`; `toNat 128` applied to those **bytes** gives `1` and the shift-fold
+  gives `16384`. The simplest non-palindromic witness is `[0x81, 0x00]` (groups `[1, 0]`),
+  where the same two give `128` and `1`. The two folds agree whenever the group list is
+  palindromic, so an all-equal-group witness would prove the opposite of the claim — and a
+  row that labels a byte list with another byte list's group list would prove nothing.
