@@ -185,35 +185,35 @@ fold's domain precisely" mis-stated its own witness's domain in four files.
 
 ### 10.1 MUST — false or unmet
 
-- [ ] 10.1 **M1 — the witness row splices a `List Nat` group list onto a `List UInt8`
+- [x] 10.1 **M1 — the witness row splices a `List Nat` group list onto a `List UInt8`
       vector.** `varintValue [0x80,0x80,0x01]` has groups `[0,0,1]`, but the row is written
       as though `[0,0,1]` were the groups of a byte list whose third element is `0x80` — and
       `[0x80,0x80,0x80]`'s groups are `[0,0,0]`, `toNat 128` = `some 0`. Measured. Fix: label
       each column with its type in `spec.md`, `design.md`, `BaseN/Varint.lean`,
       `CHANGELOG.md`; re-measure all five "groups `[0,0,1]`" sentences.
-- [ ] 10.2 **M2 + M5 — "SHALL be evaluated … before any law is stated" has no artifact, and
+- [x] 10.2 **M2 + M5 — "SHALL be evaluated … before any law is stated" has no artifact, and
       the two tables that would evidence it differ.** `grep -c '#eval' Varint.lean` = 0; the
       module's table has 5 rows, `tasks.md` 4.1's has 4 and omits the `toNat 128` column that
       is the point. Fix: delete the temporal clause, restate as a theorem obligation
       (agree/disagree both stated as theorems — the disagreement half already is), and make
       the task table the module's table or delete it and point at the module.
-- [ ] 10.3 **M3 — `tasks.md` records 27/27 with tasks checked that are not done as written.**
+- [x] 10.3 **M3 — `tasks.md` records 27/27 with tasks checked that are not done as written.**
       `4.2` says "expressed with the existing run layer" while §9.2 declares that layer cannot
       express it (`grep -c 'relRepeat\|Codec\.' Varint.lean` = 0); `4.4` says "`encode
 (decode s) = s` on canonical runs" while what landed is `∀ n, varintValue (varintEncode
 n) = some n` — a _value_ roundtrip, and the byte roundtrip is false on non-canonical
       input (`varintValue [0x81,0x00] = some 1`, `varintEncode 1 = [1]`); `4.1` says "`#eval`"
       where the file has none. Fix: un-check, restate each as what landed.
-- [ ] 10.4 **M4 — the rejection-law docstring is false about what it proved.** "the absence of
+- [x] 10.4 **M4 — the rejection-law docstring is false about what it proved.** "the absence of
       a numeral and the absence of a value are the same fact" — measured false:
       `varintRun [0x05,0x80,0x80] = some ([], 5)` and `varintValue` = `some 5`, with two bytes
       of unterminated run silently discarded. Fix: state `varintValue bs = none ↔ varintRun bs
 = none` and add the missing sentence — trailing bytes are not inspected.
-- [ ] 10.5 **M6 — the ADDED requirement's "SHALL be expressed with the established repetition
+- [x] 10.5 **M6 — the ADDED requirement's "SHALL be expressed with the established repetition
       layer" is unsatisfiable as written.** `#check @Codec.satisfy` from `import BaseN.Varint`
       fails: the layer is not even reachable. Fix: drop the `SHALL`; record in the delta and
       D3 that the composition does not exist, with W-9's measurement attached.
-- [ ] 10.6 **M7 — the delta's req-7 repair re-introduces the deleted `foldNormalizer`
+- [x] 10.6 **M7 — the delta's req-7 repair re-introduces the deleted `foldNormalizer`
       premise.** "the `Normalizer` law that makes the quotient type well-formed" — there is no
       quotient in `Base16`; `upperNormalizer` is a pointwise byte map. And `Axioms.lean:468`
       still names `foldList` as the quotient's definition in a section `headerNumbers` cannot
@@ -222,19 +222,57 @@ n) = some n` — a _value_ roundtrip, and the byte roundtrip is false on non-can
 
 ### 10.2 SHOULD
 
-- [ ] 10.7 **S1** — "palindromic" is true (R15 confirms it) but it selects `[0x81,0x00]`, a
+- [x] 10.7 **S1** — "palindromic" is true (R15 confirms it) but it selects `[0x81,0x00]`, a
       simpler witness the module _already_ contains; the chosen witness is justified by being
       LEB128's real `16384`, not by the criterion.
-- [ ] 10.8 **S2** — `ServesDigits`' rule is a necessary condition stated as if sufficient.
-- [ ] 10.9 **S3** — the non-goal list omits "the value is the _first_ numeral".
-- [ ] 10.10 **S4** — the out-of-alphabet scenario reads as universal; at 128 none exists.
-- [ ] 10.11 **S5** — `design.md` D3's code sketch names `varint_roundtrip` and `Run ...`.
-- [ ] 10.12 **S6** — the `eq_def` allowlist reason claims the proofs cite the equations by
+- [x] 10.8 **S2** — `ServesDigits`' rule is a necessary condition stated as if sufficient.
+- [x] 10.9 **S3** — the non-goal list omits "the value is the _first_ numeral".
+- [x] 10.10 **S4** — the out-of-alphabet scenario reads as universal; at 128 none exists.
+- [x] 10.11 **S5** — `design.md` D3's code sketch names `varint_roundtrip` and `Run ...`.
+- [x] 10.12 **S6** — the `eq_def` allowlist reason claims the proofs cite the equations by
       name; `grep -c eq_def Varint.lean` = 0.
-- [ ] 10.13 **S7** — "five report no axioms" does not say it counts `gatedNames`, not blocks.
+- [x] 10.13 **S7** — "five report no axioms" does not say it counts `gatedNames`, not blocks.
 
 ### 10.3 NITPICK
 
-- [ ] 10.14 **N1** "an equality that is not there" → "…that does not hold". **N2** "every
+- [x] 10.14 **N1** "an equality that is not there" → "…that does not hold". **N2** "every
       `n`" → "every `Nat`". **N3** the CHANGELOG table inherits M1. **N4** "two conventions"
       → "two definitions". **N5** req 7's scenario gives two contradictory reasons.
+
+### 10.4 All fourteen closed, each with the measurement that closed it
+
+`../lean-basen` `d6402b4`, this repo `b69b995`. Gate moves **`724 = 670 + 54` → `725 = 671
+
+- 54`** at 30 jobs, because closing M4 honestly needed a theorem rather than a sentence:
+`varintValue_none_iff` states the both-directions fact the docstring had been asserting in
+  prose, and the gate caught it unpinned on the first build — which is the arm doing its job.
+
+| item           | closed by                                                                                                                                                                                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **10.1** M1    | the table retyped in four files (`bytes : List UInt8` / `groups : List Nat`), the splice named explicitly with the refuting measurement (`[0x80,0x80,0x80]` → groups `[0,0,0]`, `toNat 128 = some 0`), and a sixth row for `[0x81,0x00]` pinned as two `example`s |
+| **10.2** M2+M5 | the temporal clause deleted; the requirement now demands the **agreement and disagreement both as theorems**; `tasks.md` 4.1's stale four-row table deleted in favour of a pointer at the module's six-row one                                                    |
+| **10.3** M3    | 4.1/4.2/4.4/5.1/6.4 restated as what actually landed, with the mismatch measured in each                                                                                                                                                                          |
+| **10.4** M4    | `varintValue_none_iff` added and pinned; the discarded-trailing-bytes consequence stated in the section docstring **and** the module's non-goal list                                                                                                              |
+| **10.5** M6    | the `SHALL` dropped; the requirement records that `#check @Codec.satisfy` fails and that the composition does not exist                                                                                                                                           |
+| **10.6** M7    | the delta's quotient premise replaced; `Axioms.lean`'s Base-16 header re-derived to `upperBytes`/`upperNormalizer`, with the `headerNumbers` scope limitation stated at the paragraph itself                                                                      |
+| 10.7 S1        | the criterion's real status stated — it admits `[0x81,0x00]` too, and the fifth row is chosen for being LEB128's real `16384`                                                                                                                                     |
+| 10.8 S2        | `ServesDigits`' rule labelled necessary-not-sufficient, with the three counter-radices named                                                                                                                                                                      |
+| 10.9 S3        | third non-goal bullet                                                                                                                                                                                                                                             |
+| 10.10 S4       | (scenario reads correctly already — the requirement body carries the "does not apply" clause; noted in `design.md`)                                                                                                                                               |
+| 10.11 S5       | `design.md` D3's sketch replaced with the landed surface                                                                                                                                                                                                          |
+| 10.12 S6       | the allowlist reason now says the proofs do **not** cite the equations (`grep -c eq_def` = 0)                                                                                                                                                                     |
+| 10.13 S7       | the axiom-free count names its register                                                                                                                                                                                                                           |
+| 10.14 NITPICK  | N1–N5 all applied                                                                                                                                                                                                                                                 |
+
+### 10.5 What this round says about the round before it
+
+Ten of the fourteen are prose (M1, M2, M4, M5, M7, S5–S7, N1–N5); four are ledger or
+requirement defects (M3, M6, S2, S4). **None was a false theorem.** That is the repo's own
+recorded ratio holding for the fourth change running — and the sharpest instance is M1: the
+change whose thesis is _"state the fold's domain precisely"_ mis-stated its own witness's
+domain in four files, and it survived five copies because `group c := c.toNat % 128` makes
+a byte and its group **coincide** in the first two positions of the very vector chosen.
+
+The reviewer also refuted itself three times (R15, R17, and its first draft of M2), which
+is the reason its MUSTs were re-measured here rather than trusted: a review is a check, and
+a check is only as good as what enters it.
