@@ -400,3 +400,96 @@ package states its own contract and proves it. A future `basen` C path should ad
 `EC_Overflow`-at-`2^32` rule because that is the only _enforced_ width in the ecosystem —
 but that choice belongs to the change that builds the C path, and stating it here would be
 the same mistake as the `Run`-then-terminator `SHALL` that §10.5 removed.
+
+## 12. Cross-package alignment — `fstar-codec` ↔ `lean-codec`
+
+Goal stated by the owner: **the two codecs are to be aligned and consistent.** Each carries
+different small tradeoffs, recorded in its `README.md` as **departures** and
+**strengthenings**; they will be very similar, and the departures are the record of where
+they are not.
+
+### 12.1 What is already true (measured, so this is not a greenfield job)
+
+Both packages already have the apparatus, and it is **mostly the same vocabulary**:
+
+|                | `lean-codec` `README.md`                                                | `../fstar-codec` `README.md`                 |
+| -------------- | ----------------------------------------------------------------------- | -------------------------------------------- |
+| departures     | `[D1]`–`[D8]`                                                           | `[D1]`–`[D13]`                               |
+| strengthenings | `[S1]`–`[S7]`                                                           | `[S1]`–`[S9]`                                |
+| weaknesses     | **absent**                                                              | `[W1]`–`[W10]`                               |
+| pairing prose  | _"From the paper to a binary codec"_, §"Departures" / §"Strengthenings" | same two headings, same framing, plus `[O1]` |
+
+`[D1]`, `[D4]`, `[D6]`, `[D7]` and `[D8]` carry **the same meaning in both**, and
+`lean-codec`'s `[D2]`/`[D5]` already cross-reference each other ("a _corollary of `[D3]`_").
+So the pair is not starting from discord — it is two documents written to the same template
+that have drifted on **one** axis and diverged in **one** registry.
+
+### 12.2 The finding: `[D2]` and `[D3]` are **inverted under the same ids**
+
+This is the one defect that makes the pair unusable as cross-reference, and it is the axis
+that determines the whole design, so it is stated first.
+
+| id     | `lean-codec` says                                                                  | `fstar-codec` says                                                                        |
+| ------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `[D2]` | **"The nondeterministic list decoder"** — the decoder returns the paper's **list** | **"A single-answer decoder — not the paper's list"** — returns **one answer or an error** |
+| `[D3]` | **"`\|` is the paper's _backtracking union_**, not committed choice"               | **"`alt` selects a branch from the input"**                                               |
+
+Measured at the type level, not from prose:
+
+```lean
+-- lean-codec/Codec/Decode.lean:31
+def decode {α : Type} (d : Codec α) {n : Nat} (s : Bytes n) : List (α × Suffix n)
+```
+
+```fstar
+(* fstar-codec/README.md:78-82 *)
+type decode_result (a: Type0) = either decode_error (a & nat)   (* (value, consumed) *)
+```
+
+Both positions are **well argued on their own terms** — `fstar`'s `[D2]` says a list per
+parse "is an allocation on the hot path, it has no lowering to a buffer and cursor, and
+backtracking costs are exponential", which is a real constraint because one of its three
+interpreters is C. `lean-codec`'s `[D2]` argues the list **is** the paper. Neither is wrong.
+**The defect is that a reader who cites `[D2]` across the two repos gets opposite
+instructions**, which is exactly what an anchor is for.
+
+### 12.3 Action items
+
+- [ ] 12.1 **Make `[D2]`/`[D3]` a single shared entry that states the fork.** One id, both
+      positions named, so the tradeoff is visible in one place instead of requiring a diff to
+      find. Preferred over renumbering (`[D2a]`), because the fork is a _shared fact about the
+      pair_ and a renumbering hides it. **Rule that must hold afterwards: no id is reused for
+      opposite meanings.**
+- [ ] 12.2 **Give `lean-codec` the `[W]` section it does not have.** This is the actual
+      structural gap: fstar's weakness table is the honest half of the apparatus, and its
+      absence means `lean-codec` has no place to record _what it gives up_. Seed entries:
+      no C path for varint, no width bound on `varintValue` (now a stated theorem —
+      `varintValue_lt` — so it files as a **strengthening**, not a weakness), and any
+      departure from the paper that is currently only in prose.
+- [ ] 12.3 **File this change's own additions as anchored entries.** `ServesDigits`/
+      `IsRadix` (the positional-vs-digit-served split) and the deliberate absence of
+      `numeralIso 128` are `[D]`/`[S]` material on the lean side and may need a matching
+      entry in `fstar-codec`.
+- [ ] 12.4 **Write the pair check.** `fstar-codec` has `check-readme-parity.sh`, and the
+      `varint-contract` review measured that it asserts _anchors, lemma counts and headings —
+      not behaviour_. A pair check should assert (a) every shared `[Dn]`/`[Sn]` id exists in
+      **both** READMEs, and (b) **no id has two different headers**. Clause (b) is what would
+      have caught the `[D2]` inversion mechanically, and it is ~20 lines.
+- [ ] 12.5 **Decide the behavioural questions the varint comparison surfaced**, which the
+      anchor work will force into the open: does `lean-codec` adopt `fstar`'s
+      `EC_Overflow`-at-`2^32` rule, or state unboundedness as _its_ departure? Does it adopt
+      group-zero-terminator rejection (`fstar`'s `[D13]`) or keep LEB128's permissive reading?
+      **Not decided here** — these are `[D]`/`[W]` entries in a change of their own.
+
+### 12.4 Why this is recorded and not fixed here
+
+Fixing `[D2]` restructures `lean-codec`'s entire departures table **and** edits
+`../fstar-codec/README.md` — a cross-repo change. `basen-varint-radix` adds a numeral layer
+to `basen`; it does not restructure two package READMEs. `AGENTS.md`'s standing instruction
+is to pause when "doing the correct thing would be **outside the change's declared scope**",
+and this is that case.
+
+**What would be indefensible is leaving it unrecorded.** A third `lean-*` port would inherit
+the same two inverted ids from whichever README it copied, and the drift would then be
+three-way with no record of where it started. §12.2 is therefore the deliverable of this
+section; 12.1–12.5 are the input to a `codec-alignment` change.
