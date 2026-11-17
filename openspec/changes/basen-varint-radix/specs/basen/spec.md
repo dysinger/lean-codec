@@ -198,6 +198,34 @@ The package SHALL NOT rely on their agreement at any vector. The disagreement SH
 stated as a theorem rather than recorded in prose, because a prose record of a measurement
 is not a check.
 
+The package SHALL state its **width contract** as a theorem rather than leaving an
+unbounded result unremarked: the value of a numeral whose run has `k` members SHALL be
+proved below `128 ^ (k + 1)`, so a consumer with a fixed-width wire format can join that
+bound to its own limit. The package SHALL NOT itself impose a width — it has one layer,
+and a limit imposed here would be a limit the package cannot enforce. It SHALL state that
+it has none, so a consumer cannot mistake silence for a bound.
+
+The package SHALL return the **consumed length** of a numeral, or prove it, so that a
+numeral is a cursor advance rather than a fact about a prefix: a consumer SHALL be able to
+determine how many bytes a decode consumed without re-deriving the split. The consumed
+length SHALL be proved positive, so a stream loop built on it terminates.
+
+#### Scenario: The width is stated, not assumed
+
+- **WHEN** a consumer needs the value of a numeral in a fixed-width format
+- **THEN** the package provides a theorem bounding the value by the run's member count
+  (`varintValue_lt`: a run with `k` members decodes below `128 ^ (k + 1)`), and states that
+  it imposes no width of its own — so a caller must join the bound to its own limit rather
+  than inheriting one. An unbounded result with no stated bound SHALL NOT be the package's
+  position.
+
+#### Scenario: A decode consumes a positive, computable number of bytes
+
+- **WHEN** a numeral is decoded
+- **THEN** the number of bytes consumed is determined by the run (`ms.length + 1` for
+  members `ms`), is **positive** (`varintRun_consumed_pos`), and the remainder is available
+  (`varintRun_consumed`), so a consumer can advance a cursor without re-deriving the split.
+
 #### Scenario: The value is a shifting fold, not a positional one
 
 - **WHEN** the numeral's seven-bit groups — the members **and** the terminator, high bits

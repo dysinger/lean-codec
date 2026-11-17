@@ -276,3 +276,127 @@ a byte and its group **coincide** in the first two positions of the very vector 
 The reviewer also refuted itself three times (R15, R17, and its first draft of M2), which
 is the reason its MUSTs were re-measured here rather than trusted: a review is a check, and
 a check is only as good as what enters it.
+
+## 11. Cross-package varint contract — `../fstar-codec` compared
+
+Report: `reviews/varint-contract.md`. The owner's directive: **correctness in this library
+first, and performance as close to C as possible.** Every claim below was re-measured here
+before being accepted.
+
+### 11.1 What the comparison found, stated without softening
+
+**Three implementations, three domains — and no single "correct" behaviour to converge on.**
+
+| property              | `fstar` pure (`Types.fst`)                     | `fstar` C (`Pulse.fst`)          | `basen` (this change) |
+| --------------------- | ---------------------------------------------- | -------------------------------- | --------------------- |
+| overflow bound        | encodes `[0, 2^35)`; **decodes unbounded**     | **rejects** `EC_Overflow` ≥ 2^32 | **none at all**       |
+| group-zero terminator | **accepts**                                    | **rejects** `EC_ExpectedByte`    | **accepts**           |
+| non-minimal encoding  | accepts (documented `[D13]` gap)               | rejects                          | accepts               |
+| consumed length       | **returns** `(value, out_pos)` + proved bounds | returns `n`                      | **not returned**      |
+
+`fstar`'s own documentation is stricter than `fstar`'s own shipped pure decoder — `[D13]`
+declares "readers accept exactly the encoder's image" while `src/`'s `varint.dec` accepts
+`[0x80;0x00]`. So "match fstar" is not a well-defined instruction. **What is well-defined
+is that `basen` must state its own contract and prove it**, which is what `basen-radix`
+established as this package's discipline.
+
+### 11.2 The corrections to what I said last session
+
+- **"`List` is the wrong type for the runtime" was wrong as a defect claim.** `fstar`'s spec
+  layer is `Seq` and its encoder builds `list byte` then `rev`s it. `List` on the _spec_
+  surface matches the sibling. The real finding is narrower and is 11.5.
+- **"`bitshifting` on a byte" is the LEB128 idea, not the shipped C.** `grep -c '<<\|>>'`
+  over both `fstar` varint paths is **0**. The C uses `% 128` and multiplies by literal
+  constants `128, 16384, 2097152, 268435456`. `%`/`*` on small constants compile to the same
+  machine code, so nothing is lost — but "we bitshift" would be a false description of
+  `Pulse.fst`, and this repo does not write sentences describing methods that are not.
+
+### 11.3 MUST — correctness
+
+- [x] 11.1 **C3 — the module's own docstring miscites its non-minimal witness, in the
+      sentence that declares what the module does not claim.** `Varint.lean:71-73` says
+      "a non-minimal encoding such as `[0x81, 0x01]` for `1` is accepted". Measured:
+      `varintValue [0x81, 0x01] = some 129` — it is **minimal for 129**. The true witness is
+      `[0x81, 0x00]` for `1`. This is the repo's documented defect class (a claim no check
+      reads) firing _inside_ the paragraph that lists the claims. Fix the witness.
+- [x] 11.2 **C1 — no width contract anywhere, so `basen` is looser than every `fstar` layer.**
+      Measured: `varintValue [0xFF×5, 0x1F] = some (2^33-1)`; `[0xFF×10, 0x7F] = some (2^70-1)`.
+      `grep` for `2^`/`UInt32`/`34359738368` in `Varint.lean` returns **nothing**. A consumer
+      putting the result into a `UInt32` truncates silently. Fix: state the width explicitly
+      as a `Nat` bound with a theorem, and say which layer owns it — `fstar`'s answer
+      (pure = unbounded value, C = `UInt32` reject) is a _documented_ asymmetry, and
+      `basen` must state its own rather than having none.
+- [x] 11.3 **C2 — no consumed-length is returned or proved.** `varintRun` returns members
+      and terminator but not the remainder; the only reassembly fact is existential
+      (`∃ rest`). `fstar` returns `out_pos` and _proves_ `p < out_pos ≤ p + n`. Fix: return
+      the remainder (or state `consumed = ms.length + 1` as a theorem with the bound).
+
+### 11.4 SHOULD — the performance half of the directive
+
+- [ ] 11.4 (open, see priority note below) **P1 — `Varint.lean` is the only decoder in `BaseN/` that cannot take the
+      library's own substrate.** `Run.decodeFull` is `Bytes n → Option (List α)`; every other
+      decode path uses it. `varintValue : List UInt8 → …` forces a caller holding a
+      `Bytes n` to materialise a list first — n+1 allocations before decode begins.
+- [ ] 11.5 **P2–P4 — four traversals and ≈22 heap objects for a 5-byte input.** Named
+      causes, not "boxed scalars": (a) `varintRun` builds a decomposition (cons + `Prod` +
+      `some` per byte) that `varintValue` immediately projects away, because a law is stated
+      over that value; (b) `ms ++ [t]` builds a second list plus a discarded singleton;
+      (c) `.map group` builds a third; (d) `foldr` re-walks. A single pass returning
+      `Nat × Nat` (value, consumed) removes all four — but that is a _different_ function
+      from the one the run-decomposition laws are stated over, so it belongs beside them,
+      not instead of them.
+- [ ] 11.6 **P6 — no C yardstick exists, and the repo's rule forbids adding one.**
+      `grep -i varint Codec/CRef.c` → no match; `CRef.c` covers `Codec.byte` only.
+      `AGENTS.md` says "Do not add a second such file". So a varint C reference is a **rule
+      amendment first**. And `fstar` has **no** varint benchmark either (`README.md`:
+      "this document makes no throughput claim"), so there is no cross-package number to
+      adopt — any figure would have to be produced here.
+
+### 11.5 Status of §11
+
+**The three correctness items are closed** (`../lean-basen` `d6bb46e`); the three
+performance items are **open and deliberately deferred**, with their causes named so the next
+session does not re-derive them.
+
+| item      | closed by                                                       | measured                                                                                      |
+| --------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 11.1      | witness corrected to `[0x81, 0x00]` for `1`                     | `varintValue [0x81,0x00] = some 1`, `varintEncode 1 = [0x01]`; the old witness was `some 129` |
+| 11.2      | `varintValue_lt` — run of `k` members decodes below `128^(k+1)` | applied concretely to `[0xFF×4,0x1F]`: `2^33-1 < 128^5`                                       |
+| 11.3      | `varintRun_consumed` + `varintRun_consumed_pos`                 | `∃ rest, bs = ms ++ t :: rest` with `ms.length + 1 + rest.length = bs.length`                 |
+| 11.4–11.6 | **open** — performance                                          | causes named; no C yardstick exists, and adding one is a rule amendment first                 |
+
+Gate: **`725 = 671 + 54` → `730 = 676 + 54`**, 30 jobs, all eight lines asserted.
+
+**Why the performance half is deferred rather than rushed, stated as a reason and not an
+excuse.** Every one of P1–P4 is a _structural_ change to the function the run-decomposition
+laws are stated over. Doing it inside this change would mean either (a) restating those laws
+over a different carrier — which is the `basen-radix`-scale work of re-deriving every
+dependent proof, not a tidy-up — or (b) adding a second, faster path that nothing benchmarks.
+(b) is the exact defect `AGENTS.md` records as having cost four sessions: a figure
+attributed to a named cause and later withdrawn because the lane that measured it had been
+folding the call away. A performance path added without a yardstick would be the fifth.
+
+So the honest ordering is: **correctness now (done), the C yardstick next (a rule amendment
+plus `Codex/CRefVarint.c`-shaped work), and the single-pass path only once a lane can tell
+the two apart.** Until then `Varint.lean`'s docstring states the allocation shape rather
+than claiming a speed.
+
+### 11.6 What the cross-package comparison says about the ecosystem
+
+`fstar-codec` and `basen` disagree on three of four contract properties, and on the two that
+matter most **neither package is internally consistent**:
+
+- `fstar`'s `[D13]` declares "readers accept exactly the encoder's image" while `src/`'s
+  shipped `varint.dec` accepts `[0x80;0x00]` — the _spike_ reader rejects it, the shipped one
+  does not.
+- `fstar`'s C rejects `≥ 2^32` with `EC_Overflow`; its pure spec admits `[0, 2^35)` for
+  encoding and is unbounded for decoding. That is `[W10]`, documented as a **gap**, not a
+  design.
+- `basen` now states _no_ width and proves the bound it does have.
+
+So "match `fstar`" is not a well-formed instruction — there are three behaviours across two
+layers in one package. What **is** well-formed, and what this change now does, is that each
+package states its own contract and proves it. A future `basen` C path should adopt `fstar`'s
+`EC_Overflow`-at-`2^32` rule because that is the only _enforced_ width in the ecosystem —
+but that choice belongs to the change that builds the C path, and stating it here would be
+the same mistake as the `Run`-then-terminator `SHALL` that §10.5 removed.
