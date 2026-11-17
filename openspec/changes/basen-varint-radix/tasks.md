@@ -24,9 +24,8 @@ Radix.digitVal 64  0x30  ->  some 52
 
 - [x] 1.1 Count the existing `IsRadix` surface and record it, so "unchanged" is a
       measurement rather than a claim:
-      `     grep -rn 'cases hr with' BaseN/ | wc -l          # expect 4
-  grep -rn 'isRadix_le64' BaseN/ | wc -l           # expect 6
-  `
+      `    grep -rn 'cases hr with' BaseN/ | wc -l          # expect 4
+grep -rn 'isRadix_le64' BaseN/ | wc -l           # expect 6`
 - [x] 1.2 Record the baseline gate line verbatim (`lake build`), so the delta after §2–§4
       is arithmetic and not memory.
 - [x] 1.3 Confirm `digitVal 128` is `none` for several bytes, not just one — the arm is
@@ -103,7 +102,14 @@ The delta already carries the repaired text; these tasks are the verification.
 
 - [x] 6.1 Regenerate `basen`'s `Axioms.lean`; every new law pinned; the `expected*`
       constants and the header paragraph re-derived from the gate's own output.
-- [ ] 6.2 `lake build`, `lake build bench`, `nix build '.#bench'`, formatting gate.
+- [x] 6.2 `lake build`, `lake build bench`, `nix build '.#bench'`, formatting gate.
+      **Measured, all four:**
+      `lake build` -> `Build completed successfully (30 jobs)` at gate `724 = 670 + 54`;
+      `lake build bench` -> `(55 jobs)`; `nix build '.#bench'` -> exit 0 (BUILDS **and
+      runs** the lane, which is the half `lake build bench` cannot do); the codec
+      formatting check `. #checks.aarch64-darwin.formatting` green — **`nix fmt` is not
+      that gate**, and it was `checks.…formatting` that found a prettier reflow in this
+      very file's task 1.1 code fence before it was committed.
 - [x] 6.3 `CHANGELOG`: the split, the non-goal (`numeralIso 128` does not exist and should
       not), and the corrected requirement 7.
 - [x] 6.4 `README`: if it describes `IsRadix` as "the seven radices this package serves",
