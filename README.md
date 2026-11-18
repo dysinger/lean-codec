@@ -955,6 +955,78 @@ narrowed on top), and partial encoding is preserved. (The earlier wording — "e
 else is **kept**" — contradicted `[D7]`, which omits `iterate` entirely, and
 `[S2]`/`[D1]`, which change `token`'s carrier; `codec-audit-round-nine` §7.2.)
 
+### Weaknesses (a lost guarantee, and the reason it was accepted)
+
+A **departure** changes observable semantics and a **strengthening** completes the paper
+without changing its meaning. A **weakness** is neither: it is something this package would
+like to guarantee and does not, stated with the reason. `../fstar-codec` keeps the same
+three-way split, and the section exists here because a record of what a package _gives up_
+is as much a part of its specification as the list of what it changes — without it, an
+absent guarantee is indistinguishable from one nobody thought of.
+
+**[W1] `many` has no `Codec` value.** Unbounded repetition is proved as the
+`relRepeat`/`decodeRepeat`/`encodeRepeat` triple and surfaced as a first-class `Run` value,
+never as a `Codec`. This was verified rather than assumed: a `Codec (List α)` built from
+`many` would need `Codec → Productive → Rel → Codec`, a definition-order cycle, and the
+mutual-inductive escape fails the universe check. **The cost:** a consumer composing a
+format cannot write `many p` inline; it must go through `Run`. Accepted because the cycle is
+a fact about the encoding of `Codec`, not an omission, and an unbounded `Codec` would have
+made productivity undecidable.
+
+**[W2] C reach is three primitives, not a path per combinator.** `byteSlice`, `blitBytes`
+and `findByte` are the three `@[extern]` declarations in the library; the packed
+(`Array UInt8`) and byte-slice (`ByteArray`) carriers are proved equal to `Bytes n` or sit
+behind a named trust seam. **The cost:** a consumer gets C speed
+only where a packed path is proved to refine the spec — the combinators themselves run as
+Lean. Accepted because a per-combinator C path is C that parses structure, which the design
+rules forbid outside the bench reference; `../fstar-codec` makes the opposite trade (`[W6]`
+there: "a C path for every combinator, not 8 leaves" is a stated _goal_).
+
+**[W3] `huniq` is a hypothesis for every codec but `Codec.byte`.** `Codec.huniq_not_derivable`
+machine-checks that it does not follow from unambiguity plus productivity. **The cost:** a
+consumer whose format needs it must supply a proof, and for `alt` of unequal-length branches
+there is no general recipe. Accepted because the alternative is a false law; this is a
+theorem about the paper's own definition, not a gap in this implementation.
+
+**[W4] The two layers are never conflated, so Layer 2 is unproved.** `byteSlice`,
+`blitBytes` and `findByte` are the three `@[extern]` primitives, and `commitRemainder` is
+the axiom-clean wrapper whose C `memcpy` sits behind them — together a named runtime trust
+contract, excluded from the axiom gate. `#print axioms` on a seam reports no axioms **by construction**, which
+says nothing about the C. **The cost:** "no axiom" is not "no trust", and a reader who greps
+for `Classical.choice` will find Layer 2 clean for a reason that is not proof. Accepted
+because `@[extern]` swaps only emitted C — the kernel sees the Lean body — so there is
+nothing to prove _in_ Lean; pretending otherwise would be the defect.
+
+**[W5] `[S3]` means no concrete format ships here.** Core supplies combinators, not codecs;
+`../lean-basen` is where concrete formats live. **The cost:** a user cannot decode anything
+without a downstream package, and a `Codec/Examples.lean` written here was removed as an
+`[S3]` breach. Accepted because the paper is about the combinator layer, and a bundled
+format would make this package's spec surface depend on a domain.
+
+**[W6] Speed is not yet at C, and the gap is attributed but not closed.** The stamped table
+above gives **`3.2×`** in its current vintage (`27.11 / 8.44 = 3.212`, `27.45 / 8.55 =
+3.211`) — against a **hand-written C parser**, never against `memcpy`, and quoted with the
+attribution rather than as a win. The named causes are the per-step `List` that
+`decodeArray` returns, `packedCands`' `attach.map` rebuilding proof terms, and the
+accumulator. **Quoting this figure is itself caveated:** the previous vintage read `~4×`
+and the movement was traced to the _C denominator_ getting slower, not Lean getting faster,
+so the section treats `~3.2×` and `~4×` as one claim within the lane's noise. **The
+cost:** a user with a hot path pays that factor — and it is a ratio of two lanes, so it is
+re-measured rather than remembered. Accepted as _open work_ rather than a settled limit — the owner has
+set no ratio to hit, and any figure here must come from the lane that printed it, never from
+this sentence.
+
+**[W7] A varint's width is not bounded by the library.** Recorded here because it is a
+property of the ecosystem's varint, which lives in `../lean-basen`
+(`BaseN.Varint`); core supplies no varint of its own (`[S3]`). `BaseN.Varint.varintValue`
+decodes to an unbounded `Nat`; the bound that _is_ proved (`varintValue_lt`: a run of `k`
+members decodes below `128^(k+1)`) is a function of the input's length, not a limit. There is no
+`EC_Overflow` analogue and no `UInt32` path. **The cost:** a consumer targeting a fixed-width
+wire format must join that bound to its own limit and cannot get a rejection. Accepted
+because a limit imposed at this layer could not be enforced at this layer; `../fstar-codec`
+splits the question across two layers (`[W10]` there records the resulting asymmetry as a
+gap).
+
 ---
 
 ## Representations — one length-indexed byte string (the spec substrate)
