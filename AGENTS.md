@@ -2,42 +2,100 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: run `openspec list --json` — **nothing is open; `basen-uppercase-prepass` is next**
+> ## START HERE: run `openspec list --json` — **`basen-varint-radix` is open; next session is §12 group A**
 >
-> **No change is in flight.** `basen-radix` landed 2026-11-15 and is **archived**; `basen`
-> now carries its numeral layer (13 requirements, up from 10). The one remaining authored
-> change is **`basen-uppercase-prepass`**, 20/20 complete, awaiting its own archive.
+> **One change is in flight: `basen-varint-radix`, 45/52.** Its varint work (§1–§6), two
+> post-implementation reviews (§10, §11) and the alignment audit (§12) have all landed.
+> `basen-uppercase-prepass` and `basen-radix` are both **archived**.
 >
-> **Gate: `basen` `698 = 646 + 52` at 29 jobs; defs `156 = 140 + 16`; bench 53 jobs.**
-> `codec` unchanged: `lake build` green at 15 jobs, `openspec validate --all` 12/12.
+> **Gate: `basen` `730 = 676 + 54` at 30 jobs; defs `164 = 148 + 16`; bench 55 jobs.**
+> `codec`: `lake build` green at 15 jobs, `openspec validate --all` 12/12.
 >
-> ### What `basen-uppercase-prepass` landed (2026-11-15)
+> ### Next session: §12 group A, then archive
 >
-> **`Base16`'s 24-theorem case-folding tier is deleted** — 29 pins — and replaced by **one
-> shared pre-pass** in `BaseN.Common`: `upperByte`/`upperBytes`, a total idempotent
-> `UInt8 → UInt8` map lifted pointwise, with a `Normalizer` instance from its idempotence.
-> Base 16 and base 32 compose it **outside** their strict decoders; base 64 refuses it.
+> Three small `lean-codec` documentation tasks, then archive. None is blocked:
 >
-> | what                   | measured                                                    |
-> | ---------------------- | ----------------------------------------------------------- |
-> | gate universe          | **722 → 698** (net **−24**, not the estimated −16)          |
-> | `Base16.lean` decls    | **88 → 53**                                                 |
-> | `hexBlockIsoF` callers | **none** — confirmed, which is why the tier was dead weight |
-> | `Base32`               | **+3 theorems**, purely additive                            |
+> | task     | what                                                                                                                                |
+> | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+> | **12.2** | audit every `[Dn]` departure for a missing _why_ (`[D8]`'s "the claim is easy to overstate" is the shape to match)                  |
+> | **12.3** | file this change's own departures as anchored entries — `ServesDigits` vs `IsRadix`, and the deliberate absence of `numeralIso 128` |
+> | **12.4** | one line in each README saying the sibling's `[D2]`/`[D3]` point the other way **by design** — not a merge, not a renumbering       |
 >
-> **The tier existed on a misquoted RFC, and that is the finding worth carrying.** The
-> header said _"RFC 4648 §8 requires a decoder to accept both cases"_. §8 says decoders
-> **MAY** accept lowercase. No RFC text is vendored anywhere in this ecosystem, so nothing
-> ever compared the claim to the standard; `codec` had corrected the same misquote in
-> `codec-audit-round-eight` M-1 and `basen` never got the fix. **A conformance obligation
-> nobody can point at the text for is an obligation nobody checked.**
+> Then archive. Before syncing, re-check that both `MODIFIED` blocks still carry all their
+> live scenarios (req 7: 5 → 5, req 11: 3 → 4) — the archive hazard has fired three times.
 >
-> **Base 64's exclusion is an assertion, not a comment.** There, case is _data_ — the
-> alphabet uses all 64 symbols including 26 lowercase letters — so `"TWFu"` decodes to
-> `[77, 97, 110]` ("Man") while `"twfu"` decodes to `[183, 7, 238]`, a different,
-> equally well-formed value. `Bench.b64Lower_decodes` pins both, so a later "helpful"
-> extension breaks the build.
+> **12.5 is not a task.** "Do not pursue behavioural convergence" is a **policy**, recorded at
+> `tasks.md` §12.4: a departure is justified by _performant C_, _clean proofs_, or
+> _host-language perfection_ — never by "does the sibling do it". Leave the checkbox unticked
+> on purpose; it is not outstanding work.
 >
+> ### Group B is a separate change, and cannot start inside this one
+>
+> `tasks.md` §11.4–11.6 are varint's **performance** items (`Varint.lean` takes `List` not
+> `Bytes n`; ≈22 heap objects and four traversals per 5-byte decode; no C yardstick). They are
+> open **by design**, not by omission, and need a `proposal.md` of their own because:
+>
+> - **a C yardstick changes a repo-wide rule**, not just adds a file — the rule is "Do not add
+>   a second such file" beside `Codec/CRef.c`, and `grep -i varint Codec/CRef.c` finds nothing,
+>   while `fstar-codec` has no varint benchmark either ("this document makes no throughput
+>   claim");
+> - **adding a faster path that nothing benchmarks is the defect this repo has recorded four
+>   times** — a figure attributed to a named cause and later withdrawn because the lane was
+>   folding the call away.
+>
+> Ordering that follows: **correctness now (done) → C yardstick → single-pass path.**
+>
+> ### What `basen-varint-radix` established
+>
+> **The split (§2–§3).** `IsRadix` carried two meanings — "`digitVal` knows this alphabet" and
+> "this radix is positional" — and the four exhaustive matches plus six `isRadix_le64` uses
+> are all proofs of the **second**, which is false at 128. `ServesDigits` (`ofRadix` + `b128`)
+> carries the first alone, `IsRadix` is untouched at 7 constructors, and `not_isRadix_128` is
+> the refutation that keeps them from being interchangeable. There is deliberately **no
+> coercion**.
+>
+> **Varint (§4).** A maximal high-bit-set run plus a terminator, folded
+> least-significant-group first. **Not `toNat 128`**: on `[0x80,0x80,0x01]` the shift-fold
+> gives `16384` and `toNat 128` gives `1`, and `varintValue_ne_toNat_128` pins it. The two
+> folds agree on every **palindromic** group list, so the obvious vectors prove an equality
+> that does not hold.
+>
+> **The contract (§11).** `varintValue_lt` bounds a value by the run's member count
+> (`< 128^(k+1)`); `varintRun_consumed` gives the remainder and the length equation;
+> `varintRun_consumed_pos` makes a stream loop terminate. The layer imposes **no** width and
+> says so — `fstar-codec` splits that question across two layers with two different answers,
+> so there is no single behaviour to copy.
+>
+> **Weaknesses (`lean-codec` `README.md`).** `[W1]`–`[W7]` now record what this package gives
+> up, each with its cost and the reason accepted. The section existed nowhere before, which
+> meant an absent guarantee was indistinguishable from one nobody had thought of.
+>
+> ### The two reviews, and the defect class they both found
+>
+> `reviews/post-impl.md` (7 MUST / 7 SHOULD / 5 NITPICK / **18 REFUTED**) and
+> `reviews/varint-contract.md`. **Every MUST in the first was a defect in the prose around
+> sound theorems; none was a false theorem** — ten prose, four ledger/requirement. The
+> sharpest: the change whose thesis is _state the fold's domain precisely_ **spliced a
+> `List Nat` group list onto a `List UInt8` vector in four files**, and it survived five copies
+> because `group c := c.toNat % 128` makes a byte and its group coincide in the first two
+> positions of the vector chosen.
+>
+> **The reviewer refuted itself three times** (R15, R17, its own first draft of M2), which is
+> why its MUSTs were re-measured before acceptance. A review is a check, and a check is only as
+> good as what enters it.
+>
+> ### The alignment finding, recorded and deliberately NOT fixed here
+>
+> `[D2]` and `[D3]` carry **opposite meanings** in the two READMEs: `lean-codec` returns the
+> paper's `List (α × Suffix n)`, `fstar-codec` returns one answer. **Both are right in their
+> host language** — one of `fstar`'s three interpreters is C, and a list-per-parse has no
+> lowering to a buffer and cursor.
+>
+> So this is **not a defect to minimise**. What _was_ a defect is that `lean-codec` had no
+> weakness section at all (§12.1, now `[W1]`–`[W7]`). The id collision is a **readability**
+> issue for a porter citing an id cross-repo, worth 12.4's one line and **not** a
+> restructuring of a working departures table.
+
 > ### The four findings that matter most
 >
 > **1. A false sentence sat beside a check that could not read it — twice.** §8.1's spec
@@ -628,11 +686,12 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 | Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`) |
 | Lessons (not direction)        | `openspec/lean-notes.md`                                                         |
 
-**`codec` has no open change. `basen-radix` is 59/59, §8 closed, and awaiting archive.**
+**`basen-varint-radix` is the one open change (45/52); everything below is archived history.**
+See the START HERE block above for what it established and what the next session does.
 `codec-drift-closure` (the closure of round nine's residue plus the one defect class the gate
 arms cannot see — a claim whose stated method is not its code's method) landed and archived
-2026-11-12; `codec-audit-round-nine` landed and archived 2026-11-13. Everything below is
-archived history, except `basen-uppercase-prepass` (**20/20 complete, archivable**).
+2026-11-12; `codec-audit-round-nine` landed and archived 2026-11-13;
+`basen-uppercase-prepass` (**20/20**) and `basen-radix` (**59/59**) both archived 2026-11-15.
 
 - `codec-drift-closure` — **archived** 2026-11-12 as
   `openspec/changes/archive/2026-11-12-codec-drift-closure/` (33/33). It closed round nine's
