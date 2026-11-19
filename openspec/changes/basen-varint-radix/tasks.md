@@ -481,13 +481,13 @@ working departures table to fix.
       and the ledger sentence that would have said "corrected in place" was removed when
       that was measured. A refuted finding is a result, and inventing the fix would have
       been this repo's defect class committed in the ledger about the defect class.
-      **One claim in that edit were caught by measurement rather than review**, which is
+      **One claim in that edit was caught by measurement rather than by review**, which is
       this repo's standing defect class: the first draft said "the rest of the library
-      carries plain `Bool` predicates", refuted by `grep -n 'DecidableEq\|DecidablePred'
-    Codec/*.lean` → **22** matches, of which **19** are uses and 3 are prose — so the
-      boundary was restated as the three value-level checks _plus_ the bounded values built
-      on them, with the bare `UInt8 → Bool` named as the other side
-      (`grep -c 'UInt8 → Bool' Codec/*.lean` → 2 + 10 + 1 in `Codec`/`Combinators`/`Decode`).
+      carries plain `Bool` predicates", refuted by grepping `DecidableEq`/`DecidablePred`
+      over `Codec/*.lean` → **22** matches, **19** uses and 3 prose — so the boundary was
+      restated as the three value-level checks _plus_ the bounded values built on them, with
+      the bare `UInt8 → Bool` named as the other side — 2 + 10 + 1 such signatures across
+      `Codec.lean`, `Combinators.lean` and `Decode.lean`.
 - [x] 12.3 **File this change's own departures as anchored entries.** **LANDED**
       (`lean-codec` `35c89cb`): `[D9]` (radix 128 is digit-served, not a radix — the two
       meanings of `IsRadix` are now two predicates, with no coercion and
