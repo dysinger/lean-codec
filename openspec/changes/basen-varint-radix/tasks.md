@@ -458,16 +458,54 @@ working departures table to fix.
       `~4×` is the _previous_ vintage, and the README section that explains why now has a
       `[W6]` that quotes both and says they are one claim within the lane's noise. That is
       this repo's own padded-range trap firing in the paragraph about not padding ranges.
-- [ ] 12.2 **Audit `lean-codec`'s departures for missing _why_.** Each `[Dn]` must state the
-      tradeoff, not only the choice. Spot-check: `[D8]` (decidable checks) states its scope
-      ("the claim is easy to overstate") — that is the shape all of them should have.
-- [ ] 12.3 **File this change's own departures as anchored entries.** `ServesDigits` vs
-      `IsRadix` (a positional radix and a digit-served radix are now different types) and
-      the deliberate absence of `numeralIso 128` are departures from the numeral layer's
-      earlier shape and deserve entries with their reasons.
-- [ ] 12.4 **Add a one-line cross-reference, not a merge.** Each README should say that the
-      sibling exists and that its `[D2]`/`[D3]` point the other way _by design_, so a porter
-      citing an id cross-repo is not misled. One sentence, not a renumbering.
+- [x] 12.2 **Audit `lean-codec`'s departures for missing _why_.** **LANDED**
+      (`lean-codec` `35c89cb`). Audited all eight; **8 = 3 already carried one + 2 kept as
+      they were + 3 gained one**. The three that already had it are `[D1]` (why bytes: a
+      binary format is not made of characters), `[D4]` (why capture is length-preserving) and
+      `[D7]` (why `iterate` cannot satisfy the law); `[D8]` is the model shape and `[D5]` is a
+      `[D3]` corollary whose third paragraph already states what a disjointness gate would
+      have bought, so both stay. The three that stated the choice alone were `[D2]`, `[D3]`
+      and `[D6]`, and each now has a tradeoff in `[D8]`'s shape:
+      `[D2]` names the cost it pays — the `List` per parse, which is the **first** of
+      `[W6]`'s three named causes, and says `../fstar-codec` branches the other way for a C
+      interpreter; `[D3]` why not the paper's left-biased printer (one source of truth); an
+      added paragraph inside the `[D3]` scope note for why the committed-choice `decodeOne`
+      is shipped at all; `[D6]` that `[S6]` **follows** from the AST choice. `[D8]`'s closing
+      sentence was extended past the three checks it names — a wrong `Eq` instance makes
+      `[S1]`'s law false while still typechecking, and the scope now names the bounded values
+      and the bare `UInt8 → Bool` on either side of it. **A candidate `[D5]` finding was
+      checked and refuted, and it is recorded rather than deleted:** the audit's first
+      reading had `[D5]`'s `[]` argument (line 363) disagreeing with the "why" section's
+      `many p` argument (line 1298) about whether repetition blocks disjointness. Both say
+      `[]` is a prefix of every non-empty string, and both are right — there was no defect,
+      and the ledger sentence that would have said "corrected in place" was removed when
+      that was measured. A refuted finding is a result, and inventing the fix would have
+      been this repo's defect class committed in the ledger about the defect class.
+      **One claim in that edit were caught by measurement rather than review**, which is
+      this repo's standing defect class: the first draft said "the rest of the library
+      carries plain `Bool` predicates", refuted by `grep -n 'DecidableEq\|DecidablePred'
+    Codec/*.lean` → **22** matches, of which **19** are uses and 3 are prose — so the
+      boundary was restated as the three value-level checks _plus_ the bounded values built
+      on them, with the bare `UInt8 → Bool` named as the other side
+      (`grep -c 'UInt8 → Bool' Codec/*.lean` → 2 + 10 + 1 in `Codec`/`Combinators`/`Decode`).
+- [x] 12.3 **File this change's own departures as anchored entries.** **LANDED**
+      (`lean-codec` `35c89cb`): `[D9]` (radix 128 is digit-served, not a radix — the two
+      meanings of `IsRadix` are now two predicates, with no coercion and
+      `not_isRadix_128` as the refutation between them) and `[D10]` (there is no
+      `numeralIso 128` **and adding one would be false**, not merely unbuilt — pinned to
+      `varintValue_ne_toNat_128`). Both carry a tradeoff paragraph, per 12.2's standard.
+      The header sentence was re-derived with them: it said `[D1]`–`[D8]`, and now says
+      `[D1]`–`[D10]`, `[S1]`–`[S7]`, `[W1]`–`[W7]` — the `[W]` range was **absent** from it
+      even though 12.1 had already landed the section, which is 12.1's own defect one line
+      further up.
+- [x] 12.4 **Add a one-line cross-reference, not a merge.** **LANDED in both repos**
+      (`lean-codec` `35c89cb`, `fstar-codec` `6b129ee`). Each README's anchor paragraph now
+      says the sibling's `[Dn]` ids are **not** its own and point opposite ways on purpose,
+      with the reason on each side (here: the list _is_ the paper; there: a Custard-extracted
+      C interpreter cannot return a list) and an explicit "this is not a numbering defect
+      and neither list needs renumbering". One paragraph each, no renumbering, no merge.
+      `fstar-codec` is a **separate repo with a separate history**, so this is two commits,
+      not one.
 - [ ] 12.5 **Do not pursue behavioural convergence.** The varint questions the comparison
       surfaced (adopt `fstar`'s `EC_Overflow`-at-`2^32`? adopt group-zero rejection?) are
       **decisions for a package's own record**, judged against criteria 1–3 above —
@@ -476,13 +514,13 @@ working departures table to fix.
 
 ### 12.3a What landed, and what is still open
 
-| item                                                                         | status                                                   |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------- |
-| 12.1 weakness section                                                        | **landed** — `[W1]`–`[W7]` in `lean-codec`'s `README.md` |
-| 12.2 audit departures for missing _why_                                      | open                                                     |
-| 12.3 file this change's own departures (`ServesDigits`, no `numeralIso 128`) | open                                                     |
-| 12.4 one-line cross-reference, not a merge                                   | open                                                     |
-| 12.5 do not pursue behavioural convergence                                   | **adopted as policy** — recorded below                   |
+| item                                                                         | status                                                      |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 12.1 weakness section                                                        | **landed** — `[W1]`–`[W7]` in `lean-codec`'s `README.md`    |
+| 12.2 audit departures for missing _why_                                      | **landed** — five of eight gained one; three already had it |
+| 12.3 file this change's own departures (`ServesDigits`, no `numeralIso 128`) | **landed** — `[D9]`, `[D10]`                                |
+| 12.4 one-line cross-reference, not a merge                                   | **landed** in both repos                                    |
+| 12.5 do not pursue behavioural convergence                                   | **adopted as policy** — recorded below                      |
 
 ### 12.4 Guidance for what each package optimises, recorded here because the owner stated it
 
