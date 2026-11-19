@@ -2,48 +2,44 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: run `openspec list --json` — **`basen-varint-radix` is open; next session is §12 group A**
+> ## START HERE: run `openspec list --json` — **no change is open; the next one is varint performance**
 >
-> **One change is in flight: `basen-varint-radix`, 45/52.** Its varint work (§1–§6), two
-> post-implementation reviews (§10, §11) and the alignment audit (§12) have all landed.
-> `basen-uppercase-prepass` and `basen-radix` are both **archived**.
+> **`basen-varint-radix` is ARCHIVED** (2026-11-19, 52 tasks with 4 unticked **by design** —
+> see "What the four open boxes are" below). `basen-uppercase-prepass`, `basen-radix` and
+> every audit round are archived too. There is **no in-flight change** right now.
 >
 > **Gate: `basen` `730 = 676 + 54` at 30 jobs; defs `164 = 148 + 16`; bench 55 jobs.**
-> `codec`: `lake build` green at 15 jobs, `openspec validate --all` 12/12.
+> `codec`: `lake build` green at 15 jobs, `openspec validate --all` **11/11** (it was 12/12
+> while a change was open; the twelfth item was the change).
 >
-> ### Next session: §12 group A, then archive
+> ### Next session: author the varint-performance change, then implement it
 >
-> Three small `lean-codec` documentation tasks, then archive. None is blocked:
->
-> | task     | what                                                                                                                                |
-> | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-> | **12.2** | audit every `[Dn]` departure for a missing _why_ (`[D8]`'s "the claim is easy to overstate" is the shape to match)                  |
-> | **12.3** | file this change's own departures as anchored entries — `ServesDigits` vs `IsRadix`, and the deliberate absence of `numeralIso 128` |
-> | **12.4** | one line in each README saying the sibling's `[D2]`/`[D3]` point the other way **by design** — not a merge, not a renumbering       |
->
-> Then archive. Before syncing, re-check that both `MODIFIED` blocks still carry all their
-> live scenarios (req 7: 5 → 5, req 11: 3 → 4) — the archive hazard has fired three times.
->
-> **12.5 is not a task.** "Do not pursue behavioural convergence" is a **policy**, recorded at
-> `tasks.md` §12.4: a departure is justified by _performant C_, _clean proofs_, or
-> _host-language perfection_ — never by "does the sibling do it". Leave the checkbox unticked
-> on purpose; it is not outstanding work.
->
-> ### Group B is a separate change, and cannot start inside this one
->
-> `tasks.md` §11.4–11.6 are varint's **performance** items (`Varint.lean` takes `List` not
-> `Bytes n`; ≈22 heap objects and four traversals per 5-byte decode; no C yardstick). They are
-> open **by design**, not by omission, and need a `proposal.md` of their own because:
+> `basen-varint-radix`'s §11.4–11.6 are varint's **performance** items and they were
+> **deliberately left open at archive**: `Varint.lean` takes `List` not `Bytes n`; ≈22 heap
+> objects and four traversals per 5-byte decode; no C yardstick. If you want to do them,
+> **author a new change first** — do not reopen the archived ledger and do not treat its
+> §11.5 ordering paragraph as a task list. The three things that make it a change rather than
+> a tidy-up:
 >
 > - **a C yardstick changes a repo-wide rule**, not just adds a file — the rule is "Do not add
->   a second such file" beside `Codec/CRef.c`, and `grep -i varint Codec/CRef.c` finds nothing,
->   while `fstar-codec` has no varint benchmark either ("this document makes no throughput
->   claim");
+>   a second such file" beside `Codec/CRef.c`, `grep -i varint Codec/CRef.c` finds nothing,
+>   and `fstar-codec` has no varint benchmark either ("this document makes no throughput
+>   claim"), so there is no cross-package number to adopt;
 > - **adding a faster path that nothing benchmarks is the defect this repo has recorded four
 >   times** — a figure attributed to a named cause and later withdrawn because the lane was
->   folding the call away.
+>   folding the call away;
+> - **the archived §11.6 says a future C path "should adopt `fstar`'s `EC_Overflow`-at-`2^32`
+>   rule" in one sentence and that the choice "belongs to the change that builds the C path"
+>   in the next.** Those pull against each other, and `README.md`'s `[W7]` records the
+>   opposite trade as _accepted_. Resolve it in the new change's design, do not inherit it.
 >
-> Ordering that follows: **correctness now (done) → C yardstick → single-pass path.**
+> ### What the four open boxes are, so they are not read as outstanding work
+>
+> Nothing in the archived change is unfinished. **12.5 is policy**, not a task: "do not
+> pursue behavioural convergence" — a departure is justified by _performant C_, _clean
+> proofs_, or _host-language perfection_, never by "does the sibling do it" (`tasks.md`
+> §12.4). **11.4–11.6 are the deferred performance items** above, with their causes named
+> and measured so the next session does not re-derive them.
 >
 > ### What `basen-varint-radix` established
 >
@@ -680,18 +676,19 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 | Question                       | Authoritative file                                                               |
 | ------------------------------ | -------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **`basen-radix` today**                 |
+| **What is the task right now** | whatever `openspec list --json` reports; **none open today**                     |
 | Open changes + task counts     | `nix develop --command openspec list --json`                                     |
 | Are the spec deltas sound      | `nix develop --command openspec validate --all`                                  |
 | Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`) |
 | Lessons (not direction)        | `openspec/lean-notes.md`                                                         |
 
-**`basen-varint-radix` is the one open change (45/52); everything below is archived history.**
-See the START HERE block above for what it established and what the next session does.
-`codec-drift-closure` (the closure of round nine's residue plus the one defect class the gate
-arms cannot see — a claim whose stated method is not its code's method) landed and archived
-2026-11-12; `codec-audit-round-nine` landed and archived 2026-11-13;
-`basen-uppercase-prepass` (**20/20**) and `basen-radix` (**59/59**) both archived 2026-11-15.
+**No change is open; everything below is archived history.** `basen-varint-radix` archived
+2026-11-19 (52 tasks, 4 unticked by design — see the START HERE block for why, and for what
+the next change should be). `codec-drift-closure` (the closure of round nine's residue plus
+the one defect class the gate arms cannot see — a claim whose stated method is not its code's
+method) landed and archived 2026-11-12; `codec-audit-round-nine` landed and archived
+2026-11-13; `basen-uppercase-prepass` (**20/20**), `basen-radix` (**59/59**) and
+`basen-varint-radix` (**48/52**, remainder deferred) archived 2026-11-15 and 2026-11-19.
 
 - `codec-drift-closure` — **archived** 2026-11-12 as
   `openspec/changes/archive/2026-11-12-codec-drift-closure/` (33/33). It closed round nine's
