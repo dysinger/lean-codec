@@ -57,8 +57,14 @@ This is the canonical, complete record of every place `codec` departs from the
 paper (a _departure_ — an observable-semantics change) or completes it (a
 _strengthening_ — no observable-semantics change). Each entry cites the paper's
 § and the Lean symbol that implements it, so a porter can read this one list and
-know exactly what to reproduce. Anchors `[D1]`–`[D8]` and `[S1]`–`[S7]` are stable
-cross-reference targets, shared with the code and the design docs.
+know exactly what to reproduce. Anchors `[D1]`–`[D10]`, `[S1]`–`[S7]` and `[W1]`–`[W7]`
+are stable cross-reference targets, shared with the code and the design docs — **and
+`../fstar-codec` has a departures list of its own, whose ids are _not_ this one's:**
+the two share the `[Dn]` spelling and collide on it, and they point opposite ways on
+purpose (`[D2]`/`[D3]` here return the paper's pair list; `[D2]`/`[D3]` there return a
+single answer for a C interpreter). A porter citing an id across the two repos must say
+which README they mean; there is no renumbering to reconcile, because each list is
+correct for its own package.
 
 Section numbers below refer to the paper's own sectioning as reproduced in
 `PAPER.md` (the paper uses a mix of `§n` and `§n.m`; where a fact lives in a
@@ -149,7 +155,18 @@ relationship to `parse` as a theorem rather than a definitional identity:
 `Rel d x s ↔ (x, Suffix.empty n) ∈ decode d s`.
 
 **[D3] `|` is the paper's _backtracking union_, not committed choice.**
-`decode (d₁ | d₂) s = decode d₁ s ++ decode d₂ s`, matching `Rel (d₁ | d₂) = Rel d₁ ∨ Rel d₂` by construction. (The paper itself treats the two directions asymmetrically — and it _says so_ in §3.3, where the `Alternative` class is introduced, not only in §4 where the instances are given: its _parser_ `|` is backtracking union (`++`, §4.1) while its _printer_ `|` is left-biased `mplus` (try left, else right; §4.2). `codec` keeps the **relation** backtracking — that is the single source of truth — and lets `encode` inherit the printer's left-bias naturally, so `Rel` and `decode` agree by construction and nothing rounds through a committed choice.)
+`decode (d₁ | d₂) s = decode d₁ s ++ decode d₂ s`, matching `Rel (d₁ | d₂) = Rel d₁ ∨ Rel d₂` by construction. **Why not the paper's printer, which is left-biased:** a committed choice would make `Rel` and `decode` two different relations and the agreement between them a proof obligation instead of a definitional one. Backtracking union keeps one source of truth, at the cost of the `List` per parse `[D2]`'s tradeoff paragraph names. (The paper itself treats the two directions asymmetrically — and it _says so_ in §3.3, where the `Alternative` class is introduced, not only in §4 where the instances are given: its _parser_ `|` is backtracking union (`++`, §4.1) while its _printer_ `|` is left-biased `mplus` (try left, else right; §4.2). `codec` keeps the **relation** backtracking — that is the single source of truth — and lets `encode` inherit the printer's left-bias naturally, so `Rel` and `decode` agree by construction and nothing rounds through a committed choice.)
+
+**The tradeoff, since this anchor states a choice and not only a shape.** Keeping the list
+is what makes the decoding law **unconditional**: with every answer retained, the correct
+one is always present, so no stopping condition is needed. The cost is the paper's own
+admitted one (§4.4: "limits its applicability to large inputs") — a `List` per parse, an
+allocation on the hot path — and it is a real cost here, not a paper's: that `List` is the
+first of the **three named causes** behind `[W6]`'s speed gap. `../fstar-codec` takes the
+other branch of exactly this trade (`[D2]`/`[D3]` there) because one of its three
+interpreters is C, where a list-per-parse has no lowering; both are right in their host
+language. Filing it as a departure and not a strengthening is `[D2]`'s first paragraph;
+this paragraph is the _why_ that paragraph assumes.
 
 **Scope of that claim: `Rel`, `decode`, `encode` — not everything in the crate.**
 Core _also_ ships a committed-choice decoder, `Codec.decodeOne`
@@ -159,7 +176,11 @@ every result is a genuine `decodeArray` result) but **not complete** — it can
 return `none` where `decodeArray` has results — and its completeness is recorded as
 **open**, not claimed. So "`|` is backtracking union" is a statement about the
 relation and the list decoder; a second, explicitly gated surface exists and a
-porter who wants only the paper's semantics should ignore it.
+porter who wants only the paper's semantics should ignore it. **Why the pair is worth
+shipping rather than picking one:** the relation is what the _laws_ are stated over, and
+the committed-choice decoder is what a caller wants when it must not retain a list — the
+same split `../fstar-codec` resolves differently by having only the second (`[D2]`
+there). Keeping both means an incompleteness is recorded rather than inherited.
 
 **Multiplicity: "agree by construction" means the same _graph_, not the same _data_.**
 `decode (d | d) s = decode d s ++ decode d s`, a **list concatenation**, so
@@ -342,15 +363,22 @@ therefore only _narrow_ a law that already holds for free. (It would also be
 unavailable in general: `[]` is a proper prefix of every non-empty string, so
 `nil | cons` is never prefix-disjoint.) An earlier revision justified this with an
 unfalsifiable "could not use such a condition even if offered it", which cannot be
-checked against anything; the premise-free statement can.
+checked against anything; the premise-free statement can. **The tradeoff:** requiring
+disjointness buys a deterministic single-result parse (which is why predictive parsers
+want it); `codec` declines it to keep `[D2]`'s unconditional law, and pays the same
+collect-as-you-go cost `[D2]` describes.
 
 **[D6] `Codec` is a description _value_, not the §3.4 typeclass.** The paper
 embeds syntax descriptions polymorphically (a `Syntax` typeclass, with `$`/`∗`/
 `|`/`pure`/`token` as methods). `codec` instead makes `Codec` an inductive AST
-(iso`/`seq`/`alt`/`empty`/`pure`/`byte`/`satisfy` as constructors), so a description is an
+(iso`/`seq`/`alt`/`empty`/`pure`/`byte`/`satisfy`as constructors), so a description is an
 ordinary value you can hold and **structurally recurse over** — which is what
 makes "proved for every description" a real, finite induction rather than a
-promise.
+promise. **The cost, stated because the anchor is otherwise all benefit:** a description is
+no longer implicit, so every combinator must be applied explicitly and there is no
+instance-driven resolution; and`[S6]`follows from this —`many`cannot be a class method
+over an inductive value, so unbounded repetition loses its`Codec`node. Accepted because
+the finite induction is the reason`[S1]`'s law can be checked at all.
 
 **[D7] `iterate` (paper §5.3, the backward-run step of the §5.2 foldl machine) is
 deliberately omitted.** Its forward- and backward-iteration fixpoints need not
@@ -421,12 +449,69 @@ paper combinator at all.** Two things an earlier revision got wrong here:
   `subset` was converted because it decides; `satisfy` was not because it filters.
   This entry must not imply it was converted when it was not.
 
+**The tradeoff the conversion buys and its price.** A `Decidable` witness is a _procedure_
+where the paper has a free-form `Eq`, so a caller must supply the instance even when the
+answer is obvious — that is the price, and it is why the boundary against `satisfy` had to
+be argued rather than drawn by convenience. What it buys is that the encoder's compare-and-branch
+is proof-backed: an `Eq` instance can be wrong in ways the type cannot see, and a wrong
+`subset` would make `[S1]`'s law false while still typechecking. The claim stays scoped to
+the three value-level checks named above plus the bounded `Codec` values built on them
+(`optional`/`maybe` take `[DecidableEq α]` because `pure`'s guard does) — the library's
+remaining predicates are the bare `UInt8 → Bool` that `satisfy` and the `takeWhile` triple
+thread through (`grep -n 'UInt8 → Bool' Codec/*.lean` finds them, and `satisfy`'s own reason
+above is why they stay bare), which is the boundary this anchor draws rather than a second
+departure.
+
 `encode` being _partial_ is **not** a departure — it is the paper's `Maybe`
 printer kept as-is. The rejecting sites are split across the two levels: the `Codec`
 constructors `empty` and `pure x` yield `none` (nothing to print / value mismatch),
 and the `Iso` `subset p` yields `none` when the value is outside `p`. (They are not
 all `Codec`s — `subset` is an `Iso`, composed into a `Codec` via `iso`.) We
 deliberately do **not** totalize it.
+
+**[D9] Radix 128 is _digit-served_ but not a radix — the numeral layer's two claims
+are now two predicates.** `basen`'s (`../lean-basen`, `BaseN.Radix`) radix-generic
+`digitVal`/`toNat`/`ofNat` started with one predicate, `IsRadix`, standing for two
+different facts at once:
+
+- **the alphabet claim** — `digitVal` knows this radix's alphabet; and
+- **the positional claim** — the alphabet has a fixed width, so `byteOfDigit`
+  round-trips through it and a numeral's length is its digit count.
+
+A varint needs the first and **not** the second: its members are precisely the
+high-bit-set bytes, so a `< 128` alphabet would reject the bytes the run is made of, and
+radix 128's alphabet is therefore _total over bytes_ (the value is the low seven bits,
+`digitVal_128`). But its width is set by a terminator, not by a radix, so it has no
+emitter and no fixed width. Widening `IsRadix` would have made every positional proof
+claimable at 128; `ServesDigits` (`ofRadix` + `b128`) carries the alphabet claim alone,
+`not_isRadix_128` is the refutation that keeps the two from being interchangeable, and
+there is deliberately **no coercion** between them. `IsRadix` is untouched — seven
+constructors, every positional lemma's signature unchanged.
+
+**The tradeoff:** a caller that wants "a radix" now has two predicates to choose between,
+and picking wrong is a type error rather than a silent widening — which is the point. The
+cost is that a radix joins `ServesDigits` only by a hand-added constructor in the same
+commit as its `digitVal` arm, so the two lists agree by discipline rather than by
+construction. Accepted because the alternative is a predicate whose name asserts one claim
+while every positional proof that takes it relies on the other — the four exhaustive
+matches and the bound `isRadix_le64`.
+
+**[D10] There is no `numeralIso 128`, and adding one would be the false eighth arm.**
+`basen` ties each of the seven positional radices to `Nat` by a _canonical-representative_
+`Iso` over the leading-zero quotient (`numeralIso`, and `[S7]` below for the mechanism). A
+varint deliberately has none. The bijection `Nat ↔ canonical base-128 numeral` is not the
+object a varint is: a varint's length encodes a **continuation structure**, not a digit
+count, so a single `numeralIso 128` would have to pick one of several spellings of the same
+value as canonical — and which one is not a property of the value. That would be a codec
+that _silently_ discards information on decode, i.e. `[D4]`'s lossy capture reintroduced
+under a new name.
+
+So `BaseN.Varint` reads its run through `group` (= `digitVal 128`) alone and has no
+`Normal`-quotient `Iso` at all. **The tradeoff:** a caller cannot round-trip a varint
+through the numeral layer's `Iso`; it gets a value and a consumed length and must carry
+canonicity policy itself. Accepted because the alternative is a canonical-form theorem
+that is false — the module pins the honest fact instead (`varintValue_ne_toNat_128`:
+`[0x80,0x80,0x01]` folds to `16384` while `toNat 128` of the same bytes reads `1`).
 
 ### Strengthenings (we complete the paper, without changing its meaning)
 
