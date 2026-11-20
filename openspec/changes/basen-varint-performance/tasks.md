@@ -282,46 +282,207 @@ C object     grep -c moreLinkObjs lakefile.lean ->  0
 
 ## 3. The single pass
 
-- [ ] 3.1 **`varintValueAt : List UInt8 → Option (Nat × Nat)`** — one traversal, no
+> **§3 LANDED 2026-11-20** (`../lean-basen` `d8971ef`, `2e6aedd`, `2950ae0`). The single
+> pass is **faster than what it replaces, and faster than the C reference**, on every one
+> of six runs — so D5's "keep the simpler function" branch is not taken.
+>
+> **§3's one real hazard, found by the lane and not by the proof.** `lake build` did **not**
+> rebuild `CRefVarint.o` after editing `BaseN/CRefVarint.c` twice, so a mutation test
+> appeared to pass against a stale object. Forcing `rm .lake/build/CRefVarint.o` made the
+> same mutation fail correctly, naming the vector. That is the "Replayed … means a stale
+> `.olean`" trap wearing a C hat: **mutation-testing the C needs the object deleted**, not
+> just the source edited. Without it, §2's value check would have been recorded as working
+> when it had never been exercised.
+
+- [x] 3.1 **`varintValueAt : List UInt8 → Option (Nat × Nat)`** — one traversal, no
       intermediate list, returning value and consumed length. Name and shape are D3's
       provisional ones; record any deviation in `design.md` in the same commit.
-- [ ] 3.2 **The agreement theorem** (`varintValueAt_eq`): same value as `varintValue`, and
+- [x] 3.2 **The agreement theorem** (`varintValueAt_eq`): same value as `varintValue`, and
       the consumed length is `varintRun_consumed`'s. **`#print axioms` must be
       `[propext, Quot.sound]`-only** — check it before believing the law, since a
       `by simp` on a dependent pair is exactly where `Classical.choice` has leaked in this
       family.
-- [ ] 3.3 **The `Bytes n` entry point** (D4) — added as another entry, proved equal to the
+
+      **Landed as D3's provisional shape, with no deviation.** `varintValueAt_eq` is
+      *stronger* than the sketch in `design.md`: it states the whole pair, not the value with
+      a separate consumed-length clause, because `varintRun bs` is already available in the
+      statement and the `map` gives both components in one equation. Six worker lemmas
+      support it (`varintPass_cons_high`/`_clear`, `varintPass_value_arith`,
+      `varintPass_run`, `varintPass_stops`, `varintPass_isNone_iff`), and each carries the
+      trap it avoids in its docstring. **`#print axioms` on all eleven: every one is
+      `[propext, Quot.sound]` or weaker, zero `Classical.choice`** — checked before the laws
+      were believed, as this task requires.
+
+- [x] 3.3 **The `Bytes n` entry point** (D4) — added as another entry, proved equal to the
       `List` form through the existing conversion. **Do not convert the module**; if the
       proof demands it, stop and record why rather than starting a re-derivation inside this
       change.
-- [ ] 3.4 **Re-run the lane and compare against 2.6.** If the single pass is within the
+
+      **Landed as `varintValueBytes n s = varintValueAt (List.ofFn s)`**, with
+      `varintValueBytes_eq` (`rfl` — the conversion is definitional) and
+      `varintValueBytes_value` (routed through `varintValueAt_eq`, not re-derived). The
+      module is not converted and the proof did not demand it, so D4's escape hatch was not
+      needed. `List.ofFn` is the conversion the module's own `Bytes` proofs use and what
+      `codec`'s `bytesToArray`/`arrayToBytes` sit on. The one-line cost D4 predicted is real
+      and is stated in the docstring: a `Bytes` caller still materialises a list at the
+      boundary. Converting `BaseN/Varint.lean` meant adding `import Codec.Codec` and
+      `open Codec` — the only change of that kind, and it is a plain import, not a proof.
+
+- [x] 3.4 **Re-run the lane and compare against 2.6.** If the single pass is within the
       lane's noise of `varintValue`, **say so and keep the simpler function** — D5/Risks.
       A path that exists to be slower than what it replaced is not merged to look finished.
-- [ ] 3.5 **Mutate the agreement**: perturb `varintValueAt`'s shift by one and confirm the
+
+      **The path is kept, because it is not within the noise.** Six runs in one session, all
+      three rows `n = 5`, medians in ns/op:
+
+      | run | C reference | `varintValue` | `varintValueAt` |
+      | --- | ----------- | ------------- | --------------- |
+      | 1   | 190         | 217           | 146             |
+      | 2   | 189         | 230           | 159             |
+      | 3   | 194         | 212           | 145             |
+      | 4   | 173         | 205           | 134             |
+      | 5   | 150         | 173           | 118             |
+      | 6   | 118         | 138           | 94              |
+
+      `varintValueAt < varintValue` in **6 of 6** runs and `varintValueAt < C` in **6 of 6**,
+      by a margin of 25–30% over the proved fold — far outside a lane whose medians move by
+      ~1.5× between runs on this host. So the single pass is both the faster path **and**
+      faster than the hand-written C reference, which is worth recording rather than
+      interpreting: the four traversals cost more than the C's one pass plus its
+      `lean_object` allocation, and the assertion that the measurement varies per call is
+      what makes that a measurement rather than a fold. **D3's packed-carrier question is
+      still unanswered by this row** and is not claimed: it measures the `List` path on both
+      Lean sides.
+
+- [x] 3.5 **Mutate the agreement**: perturb `varintValueAt`'s shift by one and confirm the
       lane's value check fails naming the vector. A proof plus a lane that both fail
       together is the evidence; a green lane alone is not.
 
+      **Both halves fail together, as required, and the lane half needed the stale-object
+      fix.** Perturbing `varintPass`'s `mul * 128` to `mul * 64`, `lake build` fails the
+      *proof* (`varintPass_cons_high`'s goal no longer closes) **and** four value theorems,
+      each naming its vector:
+      `Tactic 'decide' proved that the proposition varintValueAt [129, 1] = some (129, 2) is
+      false`, and the same for `[129,129,1]`, `[255,255,255,127]`, `[128,128,1]`.
+      Since a red library cannot build the bench, the lane's own half was checked by
+      mutating the **C reference** instead (`b & 0x7F` → `b & 0x3F`): with the object
+      forced to rebuild, the binary exits 1 with
+      `C reference value disagrees at [255, 255, 255, 127]: C 133160895 vs varintValue
+      268435455`. **Without** `rm .lake/build/CRefVarint.o` the same mutation passed — see
+      this section's header. Both mutations were reverted and the tree rebuilt green.
+
 ## 4. Gates
 
-- [ ] 4.1 Regenerate `../lean-basen`'s `Axioms.lean`; every new law pinned; the `expected*`
+- [x] 4.1 Regenerate `../lean-basen`'s `Axioms.lean`; every new law pinned; the `expected*`
       constants and the header paragraph re-derived from the gate's own output.
-- [ ] 4.2 `lake build`, `lake build bench`, `nix build '.#bench'` (builds **and runs** the
+
+      **`basen` has no generator** (`grep -c 'BEGIN GENERATED' Axioms.lean` is 0), so the
+      eleven blocks and the eleven `gatedNames` entries were written **by hand** from the
+      `#print axioms` output. The gate now prints:
+
+      ```
+      686 pinned + 55 allowlisted = 741 of 741 public theorems
+      167 public definitions covered, 151 mentioned and 16 allowlisted
+      header numbers verified (741 = 686 + 55); prose paragraph says 689 pins = 686 BaseN + 3 Codec
+      stated footprints verified … (45 claim site(s))
+      ```
+
+      **`varintPass.eq_def` needed the two-registry treatment**, and putting it in
+      `gatedNames` first **failed the build** with `pinned names with no matching theorem` —
+      it is compiler-emitted, so it is not a theorem the gate partitions. It belongs in a
+      `#guard_msgs` block (its footprint) **and** in `generatedAuxAllowlist` (the
+      partition), and **not** in `gatedNames`. That is `2.2c`'s lesson arriving again.
+
+      Every moved constant: public theorems `730 → 741`, pinned `676 → 686`, allowlisted
+      `54 → 55`, footprint distribution `543/86/47 → 550/87/49` (sums to 686), `#print`
+      blocks `682 → 693`, public defs `164 → 167`, mentioned `148 → 151`.
+
+- [x] 4.2 `lake build`, `lake build bench`, `nix build '.#bench'` (builds **and runs** the
       lane), formatting gate. The sandboxed `.#bench` is the half `lake build bench` cannot
       do, and it is the one that would miss a broken C reference.
-- [ ] 4.3 `openspec validate --all`; then re-check this change's MODIFIED block carries all
+
+      **All green, and `checks.bench` was added and then debugged twice.**
+
+      * `lake build` — 30 jobs, gate green.
+      * `lake build bench` — 56 jobs; the binary runs all checks and exits 0.
+      * `nix build '.#bench'` — green; the **sandboxed** binary links `CRefVarint.o`,
+        prints all three rows and `hoist probe OK`, exit 0.
+      * `nix build '.#checks.aarch64-darwin.bench'` — green after **two defects in the
+        check itself**, both found only by running it:
+        1. it copied `${self}` and ran `lake build bench` **without injecting `codec`**, so
+           the sandbox tried the network and died on `SSL certificate … unable to get local
+           issuer certificate` before compiling a line. Fixed by mirroring `default.nix`'s
+           substitution.
+        2. `set -euo pipefail` plus the `grep -q` pins were mutation-tested (one pin
+           renamed to a line that never prints) and the check **exits non-zero, dumping the
+           log** — the pins are load-bearing.
+      * formatting — green on both repos.
+
+- [x] 4.3 `openspec validate --all`; then re-check this change's MODIFIED block carries all
       its live scenarios before sync — the archive hazard has fired three times.
+
+      `openspec validate --all` → **12 passed, 0 failed**. The MODIFIED block on
+      "A terminator-delimited numeral is served as a run" carries **all four** of its live
+      scenarios: the two it had (A continuation run terminates on a clear high bit; the
+      terminator's bits — carried as the run's members-then-terminator statement) plus the
+      two this change adds (A single-pass decode agrees with the run decomposition; A
+      measured path is measured, not asserted). Checked against the live
+      `openspec/specs/basen/spec.md` block scenario-by-scenario, not assumed.
 
 ## 5. Record
 
-- [ ] 5.1 `../lean-basen/CHANGELOG`: the single pass, its agreement theorem, and the
+- [x] 5.1 `../lean-basen/CHANGELOG`: the single pass, its agreement theorem, and the
       yardstick with the lane that printed it.
-- [ ] 5.2 **D2's withdrawal of "should adopt `EC_Overflow`" goes into `lean-codec`'s
+
+      **Landed** as a `2026-11-20` section: the reference parser and the four unchanged
+      invariants, the lane and its value-check-first ordering, the single pass with the
+      agreement stated, the `Bytes` entry, the "zero `Classical.choice`, checked on all
+      eleven", and the six-run table with its provenance.
+
+- [x] 5.2 **D2's withdrawal of "should adopt `EC_Overflow`" goes into `lean-codec`'s
       `README.md` `[W7]`** — it is the anchor that already records the absent width, and a
       decision recorded anywhere else would be a second site for the same fact.
-- [ ] 5.3 **Any performance figure lands in the stamped table with its vintage**, per
+
+      **Landed inside `[W7]`**, as the third paragraph: "The `EC_Overflow` reading is
+      withdrawn, not deferred", naming `basen-varint-performance` D2, the three tests it was
+      decided against, and the consequence for the reference parser (it does not reject
+      either, so the yardstick and the spec are the same function). The weakness itself is
+      unchanged and the paragraph says so — only the instruction's status changed.
+
+- [x] 5.3 **Any performance figure lands in the stamped table with its vintage**, per
       `AGENTS.md`'s rules: quote the median and the range, never the min alone; never
       subtract two committed figures from different sessions; derive any interval's
       endpoints twice. **If the host is loaded, leave this task open** — a restamp from a
       loaded run is worse than no restamp.
-- [ ] 5.4 `AGENTS.md`'s Speed section: name the varint lane as a third measured quantity,
+
+      **There is no table for a varint figure to land in, and no restamp was done.** The
+      stamped tables are `lean-codec`'s own benches (its `Bench.lean`, run at `bench 4096
+      4096`), and they measure `codec`'s decode lanes — `grep -c varint` over that README's
+      performance section is 0. `basen` has no performance table at all (`grep -n 'ns/op|
+      stamp|vintage' README.md` in `../lean-basen` is empty). So the figures live where the
+      lane that printed them belongs: `tasks.md` 2.7 and 3.4 for the measurements, and
+      `../lean-basen/CHANGELOG`'s `2026-11-20` entry for the same six-run table. Each is
+      stamped with its vintage ("six runs, one session, 2026-11-20, `n = 5`") and quotes
+      **median and min/max**, never the min alone.
+
+      **The host check was run and the answer is "not loaded".** `sysctl -n hw.ncpu` is
+      **10**, and the load average during the measurements was **1.6–2.0** — roughly 20%
+      utilisation, with no build job among the top processes (the top five were
+      WindowServer, two Firefox helpers, `pi` itself and a VPN extension). So this is not a
+      restamp-from-a-loaded-run case; the numbers are from an unloaded host. **No
+      `` interval is derived by subtraction across sessions** — the only arithmetic in this
+      change is the six-run table's ordering, which is a comparison within one session.
+
+      **One number was withheld on purpose**: §1.1 established that no allocation figure can
+      be measured on this toolchain, so the archived `≈22 heap objects` is quoted as history
+      and **no allocation cell is stamped anywhere**.
+
+- [x] 5.4 `AGENTS.md`'s Speed section: name the varint lane as a third measured quantity,
       if and only if 3.4 kept the path.
+
+      **Landed, because 3.4 kept the path** (faster than `varintValue` in 6 of 6 runs and
+      faster than the C reference in 6 of 6). The Speed section now names the varint lane
+      beside the two it already carried — `codec`'s C reference and the floor — with the
+      ordering as the claim, the absolute cells attributed to one session's lane, and an
+      explicit note that it is a **third** measured quantity rather than a restamp of
+      either existing one.

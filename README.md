@@ -1112,6 +1112,18 @@ because a limit imposed at this layer could not be enforced at this layer; `../f
 splits the question across two layers (`[W10]` there records the resulting asymmetry as a
 gap).
 
+**The `EC_Overflow` reading is withdrawn, not deferred.** `basen-varint-radix`'s archived
+§11.6 said a future C path "should adopt `fstar`'s `EC_Overflow`-at-`2^32` rule" and, in the
+next sentence, that the choice "belongs to the change that builds the C path".
+`basen-varint-performance` **is** that change, and it decided against it (its `design.md`
+D2, derived from this repo's own three tests rather than from a sibling: a `UInt32` reject
+adds a case to every law over the fold, `Nat` is unbounded, and the layer has one honest
+object). Its C reference parser `BaseN/CRefVarint.c` therefore **does not reject either**,
+so the yardstick and the spec are the same function on every input the lane feeds them —
+the alternative would have been a reference that measured a different function. The
+weakness recorded here is unchanged; what changed is that the "should adopt" sentence is no
+longer a live instruction.
+
 ---
 
 ## Representations — one length-indexed byte string (the spec substrate)

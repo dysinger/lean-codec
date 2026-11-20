@@ -2,15 +2,24 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: run `openspec list --json` — **`basen-varint-performance` is open, 0/21**
+> ## START HERE: run `openspec list --json` — **`basen-varint-performance` is 22/22, awaiting archive**
 >
-> **The one in-flight change is `basen-varint-performance`.** It is the successor to
-> `basen-varint-radix` (archived 2026-11-19), and its whole input is that change's archived
-> §11.4–11.6. All four artifacts (proposal / specs / design / tasks) are written and
-> `openspec validate --all` is **12/12**; no implementation has started.
+> **`basen-varint-performance` LANDED 2026-11-20.** It is the successor to
+> `basen-varint-radix` (archived 2026-11-19), and its whole input was that change's archived
+> §11.4–11.6. All 22 tasks are complete and **it is not yet archived** — that is the next
+> action. `openspec validate --all` is **12/12**.
 >
-> **Gate: `basen` `730 = 676 + 54` at 30 jobs; defs `164 = 148 + 16`; bench 55 jobs.**
-> `codec`: `lake build` green at 15 jobs.
+> **What it landed:** the single-pass varint decoder `varintValueAt` (faster than
+> `varintValue` in 6 of 6 runs and faster than the C reference in 6 of 6), proved equal to
+> the run decomposition (`varintValueAt_eq`, `[propext, Quot.sound]`-only), a `Bytes n`
+> entry, `BaseN/CRefVarint.c` (the second bench-only reference parser, with `AGENTS.md`'s
+> rule amended to "one per package"), and `basen`'s first bench lane + `flake.nix`'s
+> `checks.bench` (which builds **and runs** it). D2's `EC_Overflow` reading is **withdrawn**
+> and recorded at `README.md` `[W7]`.
+>
+> **Gate: `basen` `741 = 686 + 55` at 30 jobs; defs `167 = 151 + 16`; bench 56 jobs.**
+> `codec`: `lake build` green at 15 jobs. (Quote the gate; the numbers above were true at
+> the landing commit.)
 >
 > ### What the open change decides, so the next session does not re-decide it
 >
@@ -689,8 +698,10 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 | Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`) |
 | Lessons (not direction)        | `openspec/lean-notes.md`                                                         |
 
-**`basen-varint-performance` is the one open change (0/21); everything below is archived
-history.** `basen-varint-radix` archived
+**`basen-varint-performance` is 22/22 complete and awaiting archive (landed 2026-11-20);
+everything below is archived history.** It gave `basen-varint-radix`'s deferred §11.4–11.6
+a live home and closed all three: the single pass, the C yardstick, and the substrate entry.
+`basen-varint-radix` archived
 2026-11-19 (52 tasks, 4 unticked by design — see the START HERE block for why, and for how
 their remainder is tracked). `codec-drift-closure` (the closure of round nine's residue plus
 the one defect class the gate arms cannot see — a claim whose stated method is not its code's
@@ -1677,6 +1688,27 @@ in `../lean-basen`. Never "fix" it by editing the importing Lean file.
   Before timing anything here read `tasks.md` 6.1b's MEASUREMENT RULES:
   naive timing reliably produces a wrong number (dead-code elimination reporting
   `0 ns/op`, loop hoisting, cold-start means).
+
+- **Varint is a third measured quantity, and it is a different lane** —
+  `basen-varint-performance` §2–§3. `../lean-basen` now carries its own C reference
+  (`BaseN/CRefVarint.c`, the second bench-only reference parser; see the rule above) and
+  its own burst lane (`Bench.lean`'s `burstLane`, a deliberate second copy of
+  `benchBurst` — `basen` builds only `codec`'s _library_, never its `Bench.lean`).
+  Two things about it are easy to misattribute:
+
+  - **It is not a restamp of either existing quantity.** It measures a different
+    function (LEB128 decode, not `decodeWhole Codec.byte`) in a different repo.
+    Quoting it beside the `decodeFull`/`idealCursor` cells would be the category error
+    this section already warns about.
+  - **The single pass is _faster_ than the C reference**, measured in 6 of 6 runs
+    (e.g. 137 / 117 / 91 ns/op for `varintValue` / C / `varintValueAt` at `n = 5`).
+    That is the opposite of the Lean-vs-C ordering above, and it is real: varint's fold
+    makes four traversals, so the C's one pass plus its `lean_object` allocation still
+    wins — and the single pass removes the traversals, so it wins over both. **Ordering
+    is the claim; absolute cells move ~1.5× between runs** on a 10-core host at load
+    ~1.9, and the figures above are one session's lane (`basen`'s `Bench.lean`), not a
+    table in this repo. `basen` has no performance table, so there is nothing to stamp
+    — the lane and the CHANGELOG entry are the record.
 
 - **The packed cursor is `Nat`, not `USize`.** A `System.Platform.numBits = 64`
   premise would break the `[propext, Quot.sound]`-only gate. `commitRemainder` is
