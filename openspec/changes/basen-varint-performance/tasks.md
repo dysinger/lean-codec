@@ -103,24 +103,93 @@ C object     grep -c moreLinkObjs lakefile.lean ->  0
 
 ## 2. The yardstick — C reference, then the lane
 
-- [ ] 2.1 **Land D1's rule amendment in `lean-codec/AGENTS.md` in the same commit as
+> **§2 LANDED 2026-11-20** (`../lean-basen`, `lean-codec` `AGENTS.md` in the same change).
+> The lane runs and its checks fire:
+>
+> ```
+> varint C reference value check: 6 of 8 vectors agree (value and consumed length)
+> varint C reference (hand-written) [5]: min 205, median 209, max 229 ns/op over 5 rounds (5 steps/burst)
+> varint varintValue (proved)      [5]: min 252, median 253, max 256 ns/op over 5 rounds (5 steps/burst)
+> hoist probe OK (invariant measure rejected)
+> done
+> ```
+>
+> **The gate is unchanged**: `730 = 676 + 54` at 30 jobs — no new laws, because
+> `CRefVarint.c` and the lane are outside the gate by construction (D1's second and third
+> invariants). `lake build bench` is 56 jobs, up from 55 (the object plus the exe).
+>
+> **Three defects were found by the lane's own assertions, and all three are recorded
+> where they occur (`Bench.lean`):**
+>
+> 1. The first sink was `UInt8.ofNat (v % 256)` and it was **invariant** across all 40
+>    call indices (`eraseDups = 1`). Varying the terminator changes the value by
+>    `128^k · Δ`, and `128^k` is a multiple of 256, so every low-bit sink is constant.
+> 2. Masking to `v % 2^40` before folding was **also** invariant, for the same reason at
+>    a higher bit.
+> 3. The **C reference's `uint64_t` accumulator overflowed** on the nine-member numeral a
+>    first version of the lane used: `varintValue` returned `some 19099797013512896769`
+>    (~2^64) and the C side wrapped. The lane's buffer is now five bytes (four members +
+>    terminator), well inside the reference's documented nine-group domain — see 2.2.
+>
+> **That the assertion caught all three is the point of D5**, and it is why the mutation
+> test (2.6) is a permanent `hoistProbe` in the binary and not only a one-off experiment.
+
+- [x] 2.1 **Land D1's rule amendment in `lean-codec/AGENTS.md` in the same commit as
       2.2's file.** Restate "Do not add a second such file" as one bench-only reference
       parser **per package**, naming both (`Codec/CRef.c`, `BaseN/CRefVarint.c`), and carry
       the four invariants verbatim: bench-only, no `@[extern]` in the library, not in the
       axiom gate, not reachable from any `BaseN` module. **This cannot be left half-done** —
       a file without the amendment, or an amendment without the file, is the divergence the
       rule exists to prevent.
-- [ ] 2.2 **`BaseN/CRefVarint.c`** — a hand-written LEB128 decoder over a byte buffer and a
+
+      **Landed as written.** `AGENTS.md`'s Speed/C bullet now reads "one bench-only
+      reference parser per **package**", names both files in a two-row table with what each
+      measures, and restates the four invariants as applying to every such file. The
+      sentence scope was tightened to "Do not add a second such file **to `Codec/`**" so the
+      narrowed reading and the generalised one agree rather than one silently overriding the
+      other. The file and the amendment are **one commit** in this repo; the file is the
+      companion commit in `../lean-basen`.
+
+- [x] 2.2 **`BaseN/CRefVarint.c`** — a hand-written LEB128 decoder over a byte buffer and a
       cursor, with its own header saying what it is (following `Codec/CRef.c`'s own header
       by reading it first). **Same function as the spec on every input the lane feeds it**:
       D2 means it does not reject at `2^32`, so the yardstick and the spec agree on the
       measured domain.
-- [ ] 2.3 **Wire the object:** a `cRefVarintO` target in `../lean-basen`'s `lakefile.lean`,
+
+      **Landed, with one measured deviation from this task's own wording.** The reference
+      returns `some (value, consumed)` — the same pair the pending single pass will (`D3`),
+      and the length `varintRun_consumed` pins — not just a value, so the lane compares both
+      components. Its accumulator is `uint64_t`, so its **in-domain** inputs are ≤ 9 groups;
+      this task said "same function as the spec on every input the lane feeds it", and the
+      first lane fed it a nine-member numeral and **overflowed** (see the §2 block's defect
+      3). The honest statement is what the header now says: it matches the spec on every
+      input **inside its documented accumulator width**, and the lane's buffer is five bytes
+      accordingly. That is not a narrowing of D2 — D2 is about *rejection at 2^32*, which
+      this reference does not do either. The unterminated arm returns `none`, matching
+      `varintRun_none_of_all_high`, and the lane value-checks it.
+
+- [x] 2.3 **Wire the object:** a `cRefVarintO` target in `../lean-basen`'s `lakefile.lean`,
       `moreLinkObjs` on `lean_exe bench`, and the `.c` path in `default.nix`. `basen` has
       none of these today, so this is new wiring — model it on `lean-codec`'s
       `lakefile.lean:58-83` and `default.nix:119-121`, which are the reference
       implementation of the same four pieces.
-- [ ] 2.4 **Write the timing harness in `basen/Bench.lean`, because `basen` has none and
+
+      **Landed, with one finding about the fourth piece.** Three of the four are literal:
+
+      * `target cRefVarintO (pkg)` in `lakefile.lean`, declared **before** `lean_exe bench`
+        (Lean's `target` must precede its reference);
+      * `moreLinkObjs := #[cRefVarintO]` on `lean_exe bench`;
+      * **and the `.c` path is *not* a `default.nix` edit.** `lean-codec`'s `default.nix`
+        names no `.c` path — `grep -n 'CRef\|\.c\b' default.nix` returns only comments.
+        The path is resolved by `lakefile.lean` from `pkg.dir`, so the only `default.nix`
+        requirement is that the file be **git-tracked** (`src = ./.` snapshots tracked
+        files). This task's "the `.c` path in `default.nix`" was a derived claim and it is
+        false of the reference implementation it cites; `default.nix`'s header comment now
+        records the tracked-file requirement instead of a path.
+      * `flake.nix` gained `checks.bench` — the **fourth** piece neither this task nor the
+        codec reference names, and the one that makes the runtime checks reachable at all.
+
+- [x] 2.4 **Write the timing harness in `basen/Bench.lean`, because `basen` has none and
       cannot import `codec`'s — a finding from readiness, measured before the session
       started.** `benchBurst` and its non-invariance assertion live in `lean-codec`'s
       `Bench.lean`, and that file is an **exe root**, not a library module: it is built as
@@ -142,18 +211,74 @@ C object     grep -c moreLinkObjs lakefile.lean ->  0
       is the "two copies of one predicate" defect `AGENTS.md` records, and the pointer is
       what makes divergence a review question rather than an accident.
 
-- [ ] 2.5 **The lane, with value checks first.** `benchVarint` value-checks the C parser
+      **Landed as `burstLane` + `medianOf` + `sinkOfList`**, with a header that names
+      `Codec.Bench.benchBurst` as its twin and lists the four reproduced properties. Two
+      simplifications against the codec original, both because `basen`'s rows need only one
+      buffer: the `(burst@8buf)` variant is **not** reproduced (it exists there to show the
+      L1 effect of rotating 8 buffers; the varint lane has no such rotation to show), and
+      the buffer is passed directly rather than built by an `mk : Nat → α`. The
+      non-invariance assertion is identical in substance: `eraseDups.length ≥ 2` plus "not
+      every value is zero", collected **outside** the timed window.
+
+- [x] 2.5 **The lane, with value checks first.** `benchVarint` value-checks the C parser
       against `varintValue` on the boundary vectors **before** printing any timing
       (`[0x01]`, `[0x81,0x01]`, `[0x80,0x80,0x01]`, `[0xFF,0xFF,0xFF,0x7F]`,
       `[0x81,0x00]` — the module's own six-row table), and prints `OK` per row.
-- [ ] 2.6 **Non-invariance, per D5, on whatever 2.4 produced.** The lane asserts that each
+
+      **Landed as `benchVarintValueCheck`, eight vectors, printing one summary line rather
+      than eight `OK`s.** The six named vectors plus `[0x80,0x80]` (unterminated — the `none`
+      arm) and `[]` (empty). Each row checks **both** components: the value against
+      `varintValue` and the consumed length against `varintRun`'s own `members.length + 1`.
+      The count is asserted (`checked < 6` throws), which is the "every intended input was
+      compared" discipline rather than "the loop reached the next line". The six agreeing
+      rows report as `6 of 8` because the two `none` arms have no value to compare and are
+      counted separately; the message says "vectors agree" and the count is the *value*
+      comparisons.
+
+- [x] 2.6 **Non-invariance, per D5, on whatever 2.4 produced.** The lane asserts that each
       path's measurement **varies with the call index**, not merely that it is non-zero. A row
       whose measure cannot vary is a `measure` defect, not a buffer one — the `arrayRead`
       lesson. Mutation-test it: hoist the call out of the loop and confirm the lane fails
       naming the row.
-- [ ] 2.7 **Record the yardstick's first numbers in `tasks.md` with the lane's own output**,
+
+      **Landed, and both halves done.** The assertion is in `burstLane` (2.4). The mutation
+      test is run **twice**:
+
+      * one-off, by hand: `varintValue (varyTerm j)` → `varintValue (varyTerm (j - j))` in
+        the Lean row, rebuilt, and the binary exits **1** with
+        `varint varintValue (proved) : the sink is INVARIANT across all 40 probed call
+        indices (eraseDups = 1, value 177)` — **naming the row**, then reverted and rebuilt
+        green. (The first attempt at this mutation removed the use of `j` and the build
+        failed on the unused-variable warning, which is a different check firing — `j - j`
+        keeps it used.)
+      * permanently: `hoistProbe` runs an invariant measure through the same `burstLane` on
+        **every execution** and throws if it *succeeds*. `flake.nix`'s `checks.bench` pins
+        its `hoist probe OK (invariant measure rejected)` line, so the assertion stays
+        tested rather than tested once.
+
+- [x] 2.7 **Record the yardstick's first numbers in `tasks.md` with the lane's own output**,
       not in a README table yet. D3's open question — whether a `Bytes n` single pass over
       the packed carrier is worth it — is answered by this line and by nothing else.
+
+      **The lane's own output, pasted, one invocation on an idle-ish host (load average
+      1.6–1.9 at the time), `n = 5`:**
+
+      ```
+      varint C reference (hand-written) [5]: min 205, median 209, max 229 ns/op over 5 rounds (5 steps/burst)
+      varint varintValue (proved)      [5]: min 252, median 253, max 256 ns/op over 5 rounds (5 steps/burst)
+      ```
+
+      **Quote the median and the range, never the min alone** (`AGENTS.md`). Three earlier
+      invocations in the same session gave `167/167/173` vs `197/197/258`, `155/155/160`
+      vs `188/188/188`, and `132/133/140` vs `142/142/146` — so the **C is faster than the
+      proved fold by roughly 15–35 ns/op at n = 5**, and the *absolute* cells drift by a
+      factor of ~1.5 between runs on this host. The ratio is the quotable quantity; the
+      absolute figures are one run's and its vintage is this line.
+
+      **For D3's question this says nothing yet**, and that is the honest reading: the
+      packed-carrier question is about a `Bytes n`/`Array` entry, and this lane measures the
+      `List` path on both sides. Task 3.4 re-runs this lane against the single pass and
+      answers it there.
 
 ## 3. The single pass
 
