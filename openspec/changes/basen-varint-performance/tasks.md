@@ -20,7 +20,31 @@ C object     grep -c moreLinkObjs lakefile.lean ->  0
 
 ## 1. Measure before building (blocking, before §2)
 
-- [ ] 1.1 **Establish the baseline the change is judged against.** Every claim in the
+> **§1 LANDED 2026-11-20.** Measured result, so no session re-derives it: **the
+> allocation half of §11.5 cannot be measured on this toolchain, and is therefore
+> recorded as the prior session's estimate, not restated.** The traversal half is
+> measured off the code and **four** is confirmed, one per line.
+>
+> **The allocation probe, and why it is a negative result.** Three routes were tried in
+> `scratch/probe_alloc.lean` and all three fail on Lean 4.35.0:
+>
+> | route                                   | measurement                                                                                                                                                                       |
+> | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+> | `@[extern "lean_get_allocated_memory"]` | link error: `_lean_get_allocated_memory` undefined. The symbol exists only in C++-mangled form (`__ZN4lean20get_allocated_memoryEv`) and is **not** exported as a C `CORE_SYMBOL` |
+> | `lean/alloc.h`                          | the header does not exist in this build; `lean/alloc.h`'s `g_alloc`-style counters are not in `lean/lean.h` either                                                                |
+> | `Gc.getStats`                           | `unknown identifier 'Gc.getStats'` — the constant does not exist in 4.35.0                                                                                                        |
+>
+> So **no allocation figure is printed by any lane in this change**, and per 1.1's own
+> instruction the archived `≈22 heap objects` is quoted as the prior session's estimate
+> and **is not restated as a number here**. `design.md`'s Context paragraph carries the
+> same `≈22` with the same provenance; it is now annotated (see 1.2 below) rather than
+> silently left reading as a measurement.
+>
+> The `scratch/` directory used for the probes is gitignored in `../lean-basen`
+> already (`61e00eb`, `gitignore: scratch/`); the probes were deleted at the end of §1
+> and nothing of them remains in the tree.
+
+- [x] 1.1 **Establish the baseline the change is judged against.** Every claim in the
       archived §11.5 is a _cause_ with no number: "four traversals", "≈22 heap objects".
       Turn each into something a command produces — the traversals by reading `varintValue`
       and counting the list-producing operators (`varintRun`'s recursion, `ms ++ [t]`,
@@ -28,13 +52,54 @@ C object     grep -c moreLinkObjs lakefile.lean ->  0
       **The `≈22` must not survive into this change as a number**; either a lane prints an
       allocation figure or §11.5 is quoted as the prior session's estimate and nothing here
       restates it.
-- [ ] 1.2 **Read `varintValue`'s four traversals off the code, one per line**, so a later
+- [x] 1.2 **Read `varintValue`'s four traversals off the code, one per line**, so a later
       step that removes one can name which. `ms ++ [t]` is a `++` on a list whose length is
       the run's — state why it is a second allocation and not a pointer swap.
-- [ ] 1.3 **Confirm the substrate claim of archived §11.4 rather than inheriting it.**
+
+      **The four, each with the line that produces it** (`BaseN/Varint.lean`):
+
+      | # | traversal                                             | line | what it allocates |
+      | - | ----------------------------------------------------- | ---- | ----------------- |
+      | 1 | `varintRun`'s recursion                               | 127  | one `cons` per member, plus a `Prod.mk` + `some` per frame |
+      | 2 | `ms ++ [t]`                                           | 295  | a second list of the run's length, **plus** a discarded singleton `[t]` |
+      | 3 | `.map group`                                          | 295  | a third list of the run's length |
+      | 4 | `shiftFold`'s `foldr`                                 | 135  | a re-walk of that third list |
+
+      **Why 2 is a second allocation and not a pointer swap:** `HAppend.hAppend` for
+      `List` recurses on its **left** operand — `([] ++ ys) = ys`, `(x :: xs) ++ ys =
+      x :: (xs ++ ys)` — so `ms ++ [t]` builds a fresh `cons` cell per member of `ms`.
+      The tail of the result is not shared with `[t]`; it is `[t]` itself only at the
+      last cell. A lazy-append or a difference-list would be a pointer swap; `++` on an
+      eager `List` is a rebuild. Measured (the recursive equation holds definitionally):
+
+      ```
+      example : ([1,2,3] ++ [4] : List Nat) = [1,2,3,4] := rfl
+      ```
+
+      **`design.md`'s `≈22 heap objects` is annotated in the same commit** with its
+      provenance, because 1.1 established it cannot be measured here: leaving it as a
+      bare figure beside four measured traversals is exactly the "a number nobody can
+      re-derive reads as measured" defect `AGENTS.md` records.
+
+- [x] 1.3 **Confirm the substrate claim of archived §11.4 rather than inheriting it.**
       `varintValue : List UInt8 → …` and `Run.decodeFull : Bytes n → Option (List α)` —
       show both signatures, and show that no `Bytes n` entry point exists for varint
       (`grep -n 'Bytes' BaseN/Varint.lean`).
+
+      Measured, and the claim holds exactly as §11.4 stated it:
+
+      ```
+      $ grep -n 'def varintValue\|def varintRun\|Bytes' BaseN/Varint.lean
+      127:def varintRun : List UInt8 → Option (List UInt8 × UInt8)
+      292:def varintValue (bs : List UInt8) : Option Nat :=
+      $ grep -n 'def decodeFull' ../lean-codec/Codec/Decode.lean
+      318:def decodeFull {α : Type} (p : Codec α) (h : ConsumesByte p) (n : Nat) (s : Bytes n) : Option (List α) :=
+      ```
+
+      **Zero `Bytes` occurrences in `BaseN/Varint.lean`** — the `grep` returned only the
+      two `def` lines and no `Bytes` line at all. So varint is the one decoder in
+      `BaseN/` that does not take the library's substrate, which is §11.4's claim
+      confirmed rather than inherited.
 
 ## 2. The yardstick — C reference, then the lane
 

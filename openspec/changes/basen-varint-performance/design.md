@@ -19,6 +19,16 @@ a discarded singleton), `.map group` (a third), and `shiftFold`'s re-walk. **No 
 measures any of it**: `grep -i varint BaseN/Bench.lean` → no match, and `basen` links no C
 object at all (`grep -n moreLinkObjs lakefile.lean` → no match).
 
+> **Provenance of the two figures, because only one of them is measured here.**
+> `tasks.md` 1.2 read the **four traversals** off the code and confirmed the count, one
+> per line (`Varint.lean:127`, `:295` ×2, `:135`). The **`≈22 heap objects` is the
+> prior session's estimate and could not be measured on this toolchain** — 4.35.0
+> exports no allocation counter (`lean_get_allocated_memory` is C++-mangled only,
+> `lean/alloc.h` does not exist in the build, and `Gc.getStats` is not a constant).
+> `tasks.md` 1.1 records all three routes and their errors. **No lane in this change
+> prints an allocation figure**, so this number is quoted history, never a measurement,
+> and nothing downstream should restate it.
+
 Two constraints shape every decision below.
 
 **The laws are stated over the decomposition.** `varintRun_member_high`,
