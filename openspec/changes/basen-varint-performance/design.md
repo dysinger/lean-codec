@@ -149,12 +149,16 @@ index**, not merely that it is non-zero, because the two catch different folds (
 loop returns one value forever; an elided one returns varying zeros). The varint lane SHALL
 use it, and SHALL value-check each path against the other **before** printing any timing.
 
-**Where it comes from is not free, and this was found by measuring rather than assumed.**
-`benchBurst` lives in `lean-codec`'s `Bench.lean`, which is an **exe root** — not a library
-module — so `basen` cannot import it, and `basen`'s own `Bench.lean` has no timing code at
-all. Tasks 2.4/2.6 therefore have to decide whether that logic moves to a library module or
-is duplicated with a comment naming the twin; the choosing is recorded, not left to the
-implementation pass.
+**It is re-implemented in `basen`, and the reason is a design fact rather than a
+constraint to weigh.** `benchBurst` lives in `lean-codec`'s `Bench.lean`, which is an **exe
+root** exported as `packages.bench`; `basen` takes `codec` as a source directory and thus
+builds only its library, so it never sees that file. **Bench is local project benchmarking
+and is not redistributed** — there is no `Bench` library, and none should be created to make
+one importable. So the alternative of moving the harness into a shared library module is
+**withdrawn**: it would turn a local benchmark into a redistributable dependency surface,
+which is outside any change's scope. Task 2.4 re-implements the four properties that matter
+(warm-up outside the span, a call-index-varying measure, min/median/max, and the
+non-invariance assertion) and requires the duplication to be named on both sides.
 
 ## Risks / Trade-offs
 

@@ -55,22 +55,28 @@ C object     grep -c moreLinkObjs lakefile.lean ->  0
       none of these today, so this is new wiring — model it on `lean-codec`'s
       `lakefile.lean:58-83` and `default.nix:119-121`, which are the reference
       implementation of the same four pieces.
-- [ ] 2.4 **Build the timing harness, because `basen` has none — a finding from readiness,
-      measured before the session started.** `benchBurst` and its non-invariance assertion
-      live in **`lean-codec`'s `Bench.lean`**, and that file is an **exe root** (its
-      lakefile declares an executable named bench, whose root is the module Bench), so
-      **`basen` cannot import it** — an exe root is not a library module. `basen`'s own
-      `Bench.lean` is a **byte-exact vector lane only**: grepping it for `benchBurst`,
-      `median` or `measure` finds nothing, and its only entry is a `main : IO Unit` at
-      line 759. So "use the same discipline" is not a port; it is a port **from a file that
-      cannot be imported to a package that has nothing to port into**. Two shapes, decided
-      here rather than by the implementation:
-      **(a)** copy the burst/median/non-invariance logic into `basen/Bench.lean` — duplicated
-      measurement code, and the duplication is exactly the "two copies of one predicate"
-      defect `AGENTS.md` records; **(b)** move it to a shared library module in `lean-codec`
-      that an exe root can import. **Prefer (b) if it is a small move; record which and
-      why.** If neither is small, (a) is acceptable **only** with a comment naming the twin
-      and why they are allowed to diverge — never silent duplication.
+- [ ] 2.4 **Write the timing harness in `basen/Bench.lean`, because `basen` has none and
+      cannot import `codec`'s — a finding from readiness, measured before the session
+      started.** `benchBurst` and its non-invariance assertion live in `lean-codec`'s
+      `Bench.lean`, and that file is an **exe root**, not a library module: it is built as
+      `lean_exe bench` and exported as `packages.bench`. `basen` consumes `codec` as a
+      **source directory** (`codecSrc = codec.outPath`, rewritten into a
+      `require codec from "./codec-src"` path dependency), so it builds `codec`'s library
+      and never sees `Bench.lean`. **Bench is local project benchmarking and is not
+      redistributed** — there is no `Bench` library to depend on, and there is not meant to
+      be one. So this is not "port or share": the harness is written again in `basen`, and
+      the shared-module alternative this task used to offer is **withdrawn as wrong** —
+      turning a local benchmark into a redistributable library is not in scope of any
+      change and would be the redistribution this repo does not do.
+
+      What it must reproduce from `codec`'s, read there and re-implemented here:
+      warm-up outside the timed span; the call index passed to the measure so the input can
+      vary; min/median/max over rounds rather than a single figure; and the
+      **non-invariance assertion** (2.6). **The duplication is deliberate and SHALL be
+      named** in a comment on both copies — a copy of a check with no pointer to its twin
+      is the "two copies of one predicate" defect `AGENTS.md` records, and the pointer is
+      what makes divergence a review question rather than an accident.
+
 - [ ] 2.5 **The lane, with value checks first.** `benchVarint` value-checks the C parser
       against `varintValue` on the boundary vectors **before** printing any timing
       (`[0x01]`, `[0x81,0x01]`, `[0x80,0x80,0x01]`, `[0xFF,0xFF,0xFF,0x7F]`,
