@@ -1542,11 +1542,29 @@ in `../lean-basen`. Never "fix" it by editing the importing Lean file.
   **`Codec/`'s directory holds exactly one file that is not part of the library:**
   `Codec/CRef.c`, the bench reference parser. It _does_ parse bytes (and says so in
   its own header), so it is deliberately outside that design rule — it is
-  **bench-only**, has **no `@[extern]`**, is **not in the axiom gate**, and is not
-  reachable from any `Codec` module. It exists as the honest yardstick for the
-  performance claims (`AGENTS.md`, "Speed" below). Do not add a second such file,
-  and do not move or delete this one: `lakefile.lean`'s `moreLinkObjs` and the `.c`
-  path in `default.nix` both name it.
+  **bench-only**, has **no `@[extern]`** in the library, is **not in the axiom gate**, and
+  is not reachable from any `Codec` module. It exists as the honest yardstick for the
+  performance claims (`AGENTS.md`, "Speed" below). Do not add a second such file **to
+  `Codec/`**, and do not move or delete this one: `lakefile.lean`'s `moreLinkObjs` and the
+  `.c` path in `default.nix` both name it.
+
+  **The rule is one bench-only reference parser per _package_, not one in the
+  ecosystem** (amended by `basen-varint-performance` D1, landed with the second file).
+  A format's yardstick belongs beside the format, and `[S3]` puts every concrete format
+  in its own package, so a single reference in `Codec/` could only serve a format core
+  does not ship. The two instances, each named in its own package's `AGENTS.md` and
+  `README.md`:
+
+  | file                 | package      | what it measures                               |
+  | -------------------- | ------------ | ---------------------------------------------- |
+  | `Codec/CRef.c`       | `lean-codec` | `decodeWhole Codec.byte` — one value per byte  |
+  | `BaseN/CRefVarint.c` | `lean-basen` | `varintValue` — an LEB128 value and its length |
+
+  **The four invariants are unchanged and apply to every such file:** bench-only; **no
+  `@[extern]` in the library** (the declaration lives in the bench, exactly as
+  `cRefByteMany` does in `Bench.lean`); **not in the axiom gate**; and **not reachable
+  from any library module**. Each of them parses bytes and is deliberately outside the
+  pure-Lean design rule above — they exist to be measured against, never used.
 
 - **Speed: get as close to C as possible, with no set threshold — and attribute
   the gap to named causes, never to "boxed scalars".** The owner has explicitly
