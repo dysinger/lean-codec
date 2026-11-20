@@ -55,15 +55,32 @@ C object     grep -c moreLinkObjs lakefile.lean ->  0
       none of these today, so this is new wiring — model it on `lean-codec`'s
       `lakefile.lean:58-83` and `default.nix:119-121`, which are the reference
       implementation of the same four pieces.
-- [ ] 2.4 **The lane, with value checks first.** `benchVarint` value-checks the C parser
+- [ ] 2.4 **Build the timing harness, because `basen` has none — a finding from readiness,
+      measured before the session started.** `benchBurst` and its non-invariance assertion
+      live in **`lean-codec`'s `Bench.lean`**, and that file is an **exe root** (its
+      lakefile declares an executable named bench, whose root is the module Bench), so
+      **`basen` cannot import it** — an exe root is not a library module. `basen`'s own
+      `Bench.lean` is a **byte-exact vector lane only**: grepping it for `benchBurst`,
+      `median` or `measure` finds nothing, and its only entry is a `main : IO Unit` at
+      line 759. So "use the same discipline" is not a port; it is a port **from a file that
+      cannot be imported to a package that has nothing to port into**. Two shapes, decided
+      here rather than by the implementation:
+      **(a)** copy the burst/median/non-invariance logic into `basen/Bench.lean` — duplicated
+      measurement code, and the duplication is exactly the "two copies of one predicate"
+      defect `AGENTS.md` records; **(b)** move it to a shared library module in `lean-codec`
+      that an exe root can import. **Prefer (b) if it is a small move; record which and
+      why.** If neither is small, (a) is acceptable **only** with a comment naming the twin
+      and why they are allowed to diverge — never silent duplication.
+- [ ] 2.5 **The lane, with value checks first.** `benchVarint` value-checks the C parser
       against `varintValue` on the boundary vectors **before** printing any timing
       (`[0x01]`, `[0x81,0x01]`, `[0x80,0x80,0x01]`, `[0xFF,0xFF,0xFF,0x7F]`,
       `[0x81,0x00]` — the module's own six-row table), and prints `OK` per row.
-- [ ] 2.5 **Non-invariance, per D5.** The lane asserts that each path's measurement
-      **varies with the call index**, not merely that it is non-zero. A row whose measure
-      cannot vary is a `measure` defect, not a buffer one — the `arrayRead` lesson. Mutation-
-      test it: hoist the call out of the loop and confirm the lane fails naming the row.
-- [ ] 2.6 **Record the yardstick's first numbers in `tasks.md` with the lane's own output**,
+- [ ] 2.6 **Non-invariance, per D5, on whatever 2.4 produced.** The lane asserts that each
+      path's measurement **varies with the call index**, not merely that it is non-zero. A row
+      whose measure cannot vary is a `measure` defect, not a buffer one — the `arrayRead`
+      lesson. Mutation-test it: hoist the call out of the loop and confirm the lane fails
+      naming the row.
+- [ ] 2.7 **Record the yardstick's first numbers in `tasks.md` with the lane's own output**,
       not in a README table yet. D3's open question — whether a `Bytes n` single pass over
       the packed carrier is worth it — is answered by this line and by nothing else.
 

@@ -144,11 +144,17 @@ the lane should tell us.
 
 ### D5 — The lane must assert non-invariance, not non-zero-ness
 
-`Bench.lean`'s burst rows already carry `benchBurst`'s non-invariance assertion (the
-`codec-audit-round-nine` rule: a row whose `measure` cannot vary with the call index is a
-`measure` defect). The varint lane SHALL use the same discipline, and SHALL value-check each
-path against the other **before** printing any timing, so a lane that measures a constant
-fails rather than reports.
+The discipline is `benchBurst`'s: assert that a row's `measure` **varies with the call
+index**, not merely that it is non-zero, because the two catch different folds (a hoisted
+loop returns one value forever; an elided one returns varying zeros). The varint lane SHALL
+use it, and SHALL value-check each path against the other **before** printing any timing.
+
+**Where it comes from is not free, and this was found by measuring rather than assumed.**
+`benchBurst` lives in `lean-codec`'s `Bench.lean`, which is an **exe root** — not a library
+module — so `basen` cannot import it, and `basen`'s own `Bench.lean` has no timing code at
+all. Tasks 2.4/2.6 therefore have to decide whether that logic moves to a library module or
+is duplicated with a comment naming the twin; the choosing is recorded, not left to the
+implementation pass.
 
 ## Risks / Trade-offs
 
