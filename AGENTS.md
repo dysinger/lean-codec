@@ -2,12 +2,14 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: run `openspec list --json` — **`basen-varint-performance` is 22/22, awaiting archive**
+> ## START HERE: run `openspec list --json` — **no open change as of 2026-11-20**
 >
-> **`basen-varint-performance` LANDED 2026-11-20.** It is the successor to
-> `basen-varint-radix` (archived 2026-11-19), and its whole input was that change's archived
-> §11.4–11.6. All 22 tasks are complete and **it is not yet archived** — that is the next
-> action. `openspec validate --all` is **12/12**.
+> **`basen-varint-performance` landed and ARCHIVED 2026-11-20** as
+> `openspec/changes/archive/2026-11-20-basen-varint-performance/` (22/22). It is the
+> successor to `basen-varint-radix` (archived 2026-11-19) and its whole input was that
+> change's archived §11.4–11.6, all three of which are now closed. `openspec validate --all`
+> is **11/11**. The next work is an owner decision: this file names none, and guessing one
+> is how a stale banner starts.
 >
 > **What it landed:** the single-pass varint decoder `varintValueAt` (faster than
 > `varintValue` in 6 of 6 runs and faster than the C reference in 6 of 6), proved equal to
@@ -15,13 +17,14 @@ Guidance for AI coding agents working in this repository.
 > entry, `BaseN/CRefVarint.c` (the second bench-only reference parser, with `AGENTS.md`'s
 > rule amended to "one per package"), and `basen`'s first bench lane + `flake.nix`'s
 > `checks.bench` (which builds **and runs** it). D2's `EC_Overflow` reading is **withdrawn**
-> and recorded at `README.md` `[W7]`.
+> and recorded at `README.md` `[W7]`. The `basen` spec gained three scenarios on the
+> single pass (synced before archiving).
 >
 > **Gate: `basen` `741 = 686 + 55` at 30 jobs; defs `167 = 151 + 16`; bench 56 jobs.**
 > `codec`: `lake build` green at 15 jobs. (Quote the gate; the numbers above were true at
 > the landing commit.)
 >
-> ### What the open change decides, so the next session does not re-decide it
+> ### What `basen-varint-performance` decided — history now, not a live instruction
 >
 > **D1 — a second C reference is a rule amendment, landed with the file.** `AGENTS.md`'s
 > "Do not add a second such file" is scoped to `Codec/`; this change adds
@@ -692,15 +695,18 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 | Question                       | Authoritative file                                                               |
 | ------------------------------ | -------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **`basen-varint-performance` today**    |
+| **What is the task right now** | whatever `openspec list --json` reports; **none open as of 2026-11-20**          |
 | Open changes + task counts     | `nix develop --command openspec list --json`                                     |
 | Are the spec deltas sound      | `nix develop --command openspec validate --all`                                  |
 | Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`) |
 | Lessons (not direction)        | `openspec/lean-notes.md`                                                         |
 
-**`basen-varint-performance` is 22/22 complete and awaiting archive (landed 2026-11-20);
-everything below is archived history.** It gave `basen-varint-radix`'s deferred §11.4–11.6
-a live home and closed all three: the single pass, the C yardstick, and the substrate entry.
+**No change is open as of 2026-11-20; everything below is archived history.**
+`basen-varint-performance` **archived 2026-11-20** (22/22) as
+`openspec/changes/archive/2026-11-20-basen-varint-performance/`. It gave
+`basen-varint-radix`'s deferred §11.4–11.6 a live home and closed all three: the single
+pass, the C yardstick, and the substrate entry. Its spec delta was synced before archiving
+(one MODIFIED requirement, `basen`: three scenarios added, none dropped).
 `basen-varint-radix` archived
 2026-11-19 (52 tasks, 4 unticked by design — see the START HERE block for why, and for how
 their remainder is tracked). `codec-drift-closure` (the closure of round nine's residue plus
