@@ -59,7 +59,7 @@ _strengthening_ — no observable-semantics change). Each entry cites the paper'
 § and the Lean symbol that implements it, so a porter can read this one list and
 know exactly what to reproduce. Anchors `[D1]`–`[D10]`, `[S1]`–`[S7]` and `[W1]`–`[W7]`
 are stable cross-reference targets, shared with the code and the design docs — the `[Wn]`
-ids are defined in "Findings, trust boundaries, and open work" below, not here, because a
+ids are defined in "Findings, trust boundaries, and judgement calls" below, not here, because a
 finding is neither a departure nor a strengthening — **and
 `../fstar-codec` has a departures list of its own, whose ids are _not_ this one's:**
 the two share the `[Dn]` spelling and collide on it, and they point opposite ways on
@@ -1042,33 +1042,35 @@ narrowed on top), and partial encoding is preserved. (The earlier wording — "e
 else is **kept**" — contradicted `[D7]`, which omits `iterate` entirely, and
 `[S2]`/`[D1]`, which change `token`'s carrier; `codec-audit-round-nine` §7.2.)
 
-### Findings, trust boundaries, and open work
+### Findings, trust boundaries, and judgement calls
 
 A **departure** changes observable semantics and a **strengthening** completes the paper
 without changing its meaning. The seven `[Wn]` entries below are neither, and they used to
 share one heading that called them all **weaknesses** — "something this package would like to
-guarantee and does not". Tested against that definition they split three ways, and the
-heading asserted something untrue of three of them: you cannot "have" `¬ (1 = 2)`, so
-`[W3]`'s refutation is not a shortfall. A reader who saw "7 weaknesses" inferred seven
-failures; the truth is **one open item (`[W6]`), two named trust seams, one scoping boundary
-and three findings about the paper or the host language**. The section still exists for the
-reason it always did — a record of what a package does _not_ guarantee is as much a part of
-its specification as the list of what it changes, and without it an absent guarantee is
-indistinguishable from one nobody thought of — so nothing here is deleted and no id is
-renumbered (`../fstar-codec` and this repo's archives cite them).
+guarantee and does not". Tested against that definition, **none of the seven is a weakness**:
+three are findings about the paper or the host language (`[W3]` is a machine-checked
+refutation; you cannot "lose" `¬ (1 = 2)`), two are named trust seams, one is a scoping
+boundary, and one is speed — where the distance to C is a **judgement call** with a priced
+decomposition, not an unmet bar. The section exists because a record of what a package does
+_not_ guarantee is as much a part of its specification as the list of what it changes: without
+it an absent guarantee is indistinguishable from one nobody thought of. Nothing here is
+deleted and no id is renumbered (`../fstar-codec` and this repo's archives cite them).
 
 **The census, and it is a check.** The seven entries are classified below as
-**3 findings**, **2 trust boundaries** and **2 open/scope** entries (`[W6]` open, `[W5]`
-scoping). `checks.weaknesses` (`flake.nix`) reads this file, asserts that every `[Wn]` for
-`n` in `1…7` is defined exactly once, and asserts those three counts by reading each
-entry's own group heading — so a re-grouping that drops an id, or a count that drifts from
-the groups it describes, is a build failure rather than a sentence.
+**3 findings**, **2 trust boundaries**, **1 judgement call** (`[W6]`, speed — the goal is
+closeness to C, the verdict is a judgement not a threshold) and **1 scoping entry**
+(`[W5]`, which is not a guarantee at all). **No entry claims a lost guarantee.**
+`checks.weaknesses` (`flake.nix`) reads this file, asserts that every `[Wn]` for `n` in
+`1…7` is defined exactly once, and asserts those four counts by reading each entry's own
+group heading — so a re-grouping that drops an id, or a count that drifts from the groups
+it describes, is a build failure rather than a sentence.
 
-| group                                                      | ids                    | what the entry actually is                                                                                                |
-| ---------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Findings** — the paper was incomplete, and Lean shows it | `[W1]`, `[W3]`, `[W7]` | a refutation, an impossibility, or a decision with a recorded withdrawal. None is "would like to guarantee and does not". |
-| **Trust boundaries** — named, not hidden                   | `[W2]`, `[W4]`         | unproved by construction (`@[extern]` swaps only emitted C), recorded so "no axiom" is never read as "no trust".          |
-| **Open work and scope**                                    | `[W6]`, `[W5]`         | `[W6]` is the one entry that is literally an unfinished guarantee; `[W5]` is scoping (`[S3]`), not deficiency.            |
+| group                                                             | ids                    | what the entry actually is                                                                                                                              |
+| ----------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Findings** — the paper was incomplete, or the host is the limit | `[W1]`, `[W3]`, `[W7]` | a refutation, a host-language impossibility, or a decision with a recorded withdrawal. None is "would like to guarantee and does not".                  |
+| **Trust boundaries** — named, not hidden                          | `[W2]`, `[W4]`         | unproved by construction (`@[extern]` swaps only emitted C), recorded so "no axiom" is never read as "no trust".                                        |
+| **A judgement call** — a goal, not a bar                          | `[W6]`                 | closeness to C is the standing goal; the distance is judged on a priced decomposition, and hard to beat hand-tuned C is the normal condition of a port. |
+| **Scoping**                                                       | `[W5]`                 | `[S3]`: core ships combinators, `../lean-basen` ships formats. An architecture boundary, not a deficiency.                                              |
 
 #### Findings
 
@@ -1140,7 +1142,7 @@ for `Classical.choice` will find Layer 2 clean for a reason that is not proof. A
 because `@[extern]` swaps only emitted C — the kernel sees the Lean body — so there is
 nothing to prove _in_ Lean; pretending otherwise would be the defect.
 
-#### Open work and scope
+#### Scoping
 
 **[W5] `[S3]` means no concrete format ships here.** Core supplies combinators, not codecs;
 `../lean-basen` is where concrete formats live. **The cost:** a user cannot decode anything
@@ -1150,19 +1152,31 @@ format would make this package's spec surface depend on a domain. **This is scop
 shortfall:** `[S3]` is an architecture choice with a stated boundary, and the package that
 ships the formats is `../lean-basen`.
 
-**[W6] Speed is not yet at C, and the gap is attributed but not closed.** The stamped table
-above gives **`3.2×`** in its current vintage (`27.11 / 8.44 = 3.212`, `27.45 / 8.55 =
-3.211`) — against a **hand-written C parser**, never against `memcpy`, and quoted with the
-attribution rather than as a win. The named causes are the per-step `List` that
-`decodeArray` returns, `packedCands`' `attach.map` rebuilding proof terms, and the
-accumulator. **Quoting this figure is itself caveated:** the previous vintage read `~4×`
-and the movement was traced to the _C denominator_ getting slower, not Lean getting faster,
-so the section treats `~3.2×` and `~4×` as one claim within the lane's noise. **The
-cost:** a user with a hot path pays that factor — and it is a ratio of two lanes, so it is
-re-measured rather than remembered. Accepted as _open work_ rather than a settled limit — the owner has
-set no ratio to hit, and any figure here must come from the lane that printed it, never from
-this sentence. **This is the only entry in this section where "something this package would
-like to guarantee and does not" is literally true.**
+#### A judgement call
+
+**[W6] Speed: native Lean sits ~3.2× off a hand-written C parser, and how close is close
+enough is a judgement call.** The stamped table above gives **`3.2×`** in its current
+vintage (`27.11 / 8.44 = 3.212`, `27.45 / 8.55 = 3.211`) — against a **hand-written C
+parser**, never against `memcpy`, and quoted with the attribution rather than as a win. The
+named causes are the per-step `List` that `decodeArray` returns, `packedCands`'
+`attach.map` rebuilding proof terms, and the accumulator. **Quoting this figure is itself
+caveated:** the previous vintage read `~4×` and the movement was traced to the _C
+denominator_ getting slower, not Lean getting faster, so the section treats `~3.2×` and
+`~4×` as one claim within the lane's noise — and any figure here must come from the lane
+that printed it, never from this sentence.
+
+**This is a judgement call, not a lost guarantee.** Closeness to C is the standing goal of
+the work (`AGENTS.md`), and the distance is judged on the decomposition above rather than
+against a threshold — the owner has set no ratio to hit, and a bar chosen instead of a
+judgement is the figure argued about in place of the work. Every cause named here is
+**priced**: the result shape, the per-step candidate list, the accumulator. You can re-open
+any of them and pay for it in a different currency; what you cannot do is delete the
+distance by choosing a number. **It is not a shortfall that the port did not beat
+hand-tuned C**, which is the normal condition of every port in this ecosystem rather than a
+defect of this one: `../fstar-codec` reaches **parity on decode (`1.00×`)** only by handing
+the hot path to _extracted C_ (`1.49–1.63×` on encode), while `codec` runs the combinator
+layer as native Lean. Two different artifacts, two different distances, no shared figure —
+which is why neither port's number is quoted as the other's.
 
 ---
 

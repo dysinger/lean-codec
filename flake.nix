@@ -356,9 +356,9 @@
               python3 - <<'PY'
               import re, sys
               src = open("README.md").read()
-              section = src.split("### Findings, trust boundaries, and open work", 1)
+              section = src.split("### Findings, trust boundaries, and judgement calls", 1)
               if len(section) != 2:
-                  sys.exit("README.md: the 'Findings, trust boundaries, and open work' "
+                  sys.exit("README.md: the 'Findings, trust boundaries, and judgement calls' "
                            "section heading is missing")
               body = section[1].split("\n---\n", 1)[0]
 
@@ -387,20 +387,28 @@
               if dupes:
                   problems.append(f"defined more than once: {sorted(dupes)}")
 
-              # The census the prose states: 3 findings, 2 trust boundaries, 2 open/scope.
+              # The census the prose states: 3 findings, 2 trust boundaries, 1 judgement
+              # call, 1 scoping. **No group is "weakness"** — the section's whole point is
+              # that none of the seven claims a lost guarantee.
               want = {"Findings": 3, "Trust boundaries": 2,
-                      "Open work and scope": 2}
+                      "A judgement call": 1, "Scoping": 1}
               got = {g: len(ids) for g, ids in groups.items()}
               if got != want:
                   problems.append(f"group sizes are {got}, the census says {want}")
-              if "**3 findings**, **2 trust boundaries**" not in body:
+              if "**3 findings**, **2 trust boundaries**, **1 judgement call**" not in body:
                   problems.append("the prose census (3 findings, 2 trust boundaries, "
-                                  "2 open/scope) is not stated beside the table")
-
-              # The negation: the heading that made the false claim must not return.
+                                  "1 judgement call, 1 scoping) is not stated beside the table")
+              # The negation, extended: neither the old heading nor the old claim that
+              # speed was "the only entry ... literally true" may return, and no group
+              # heading may be named a weakness.
               if re.search(r"^### Weaknesses ", src, re.M):
                   problems.append("the '### Weaknesses' heading is back; it asserts a "
                                   "lost guarantee, which is false of [W1], [W3] and [W7]")
+              if "literally true" in body:
+                  problems.append("a sentence calling an entry a literal shortfall is back; "
+                                  "[W6] is a judgement call with a priced decomposition")
+              if any("weakness" in g.lower() for g in groups):
+                  problems.append(f"a group heading is named a weakness: {sorted(groups)}")
 
               if problems:
                   print("weakness-section census does not reconcile:")
@@ -409,7 +417,8 @@
                   sys.exit(1)
               print("weakness census: 7 ids defined once "
                     f"({', '.join(f'{g}={len(i)}' for g, i in groups.items())}), "
-                    "3 findings + 2 trust boundaries + 2 open/scope = 7")
+                    "3 findings + 2 trust boundaries + 1 judgement call + "
+                    "1 scoping = 7, no entry a lost guarantee")
               PY
               touch "$out"
               runHook postBuild

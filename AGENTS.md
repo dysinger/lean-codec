@@ -82,16 +82,9 @@ Guidance for AI coding agents working in this repository.
 > so there is no single behaviour to copy.
 >
 > **The `[Wn]` section (`lean-codec` `README.md`).** `[W1]`–`[W7]` record what this package
-> does not guarantee, each with its cost and the reason accepted. The section existed nowhere
-> before, which meant an absent guarantee was indistinguishable from one nobody had thought
-> of. **Its original heading, "Weaknesses (a lost guarantee…)", was itself a false claim and
-> is gone:** tested against that definition the seven split into three **findings** (`[W1]`,
-> `[W3]`, `[W7]` — a host-language impossibility, a refutation of the paper's conjecture, and
-> a decision with a withdrawal record: you cannot "lose" `¬ (1 = 2)`), two **trust
-> boundaries** (`[W2]`, `[W4]`), and two **open work / scope** entries (`[W6]`, the only
-> literal shortfall, and `[W5]`). Ids are unrenumbered (archives and `../fstar-codec` cite
-> them) and the census is a check — `checks.weaknesses` asserts all seven are defined once
-> and that the groups are 3 / 2 / 2.
+> does not guarantee. The heading `### Weaknesses` was a false claim and is gone: the seven
+> are findings, trust boundaries, a scoping note and one judgement call (speed). Ids are
+> unrenumbered; `checks.weaknesses` asserts the census. Details live in the README.
 >
 > ### The two reviews, and the defect class they both found
 >
@@ -1592,117 +1585,30 @@ in `../lean-basen`. Never "fix" it by editing the importing Lean file.
   from any library module**. Each of them parses bytes and is deliberately outside the
   pure-Lean design rule above — they exist to be measured against, never used.
 
-- **Speed: get as close to C as possible, with no set threshold — and attribute
-  the gap to named causes, never to "boxed scalars".** The owner has explicitly
-  set **no ratio to hit**; the requirement is to make the per-element loop as fast
-  as it can be and to say honestly where it stands.
+- **Speed: get as close to hand-written C as achievable. No threshold — how close is
+  close enough is a judgement call, not a pass/fail bar, and a distance from C is not a
+  weakness.** Attribute every gap to named causes. Current figures and the verdict live in
+  `README.md`'s stamped table and `[W6]`; quote them only with that table's vintage, and
+  only from the run that produced them. **The history of wrong figures is in `README.md` and
+  the archived ledgers — do not re-narrate it here.**
 
-  **The numbers live in `README.md`'s stamped table, not here** (this file's rule 2:
-  one source of truth per concern). Quote them only with that table's vintage stamp,
-  and only from the run that produced it.
+  Rules that have each cost a session (the numbers that taught them are in the README):
 
-  **What belongs here is the attribution discipline, and the fact that it has been
-  wrong twice.** The named causes are: the per-step `List` that `decodeArray`
-  returns; `packedCands`' `attach.map` rebuilding `PackedCand`'s _proof terms_; and
-  the accumulator. The `Array` indexed read is cheap enough that the memory floor is
-  **not** the problem — that part of the attribution has survived every
-  re-measurement. What did not survive:
+  - **A number is sourced because the lane, run, prints it** — not because a lane exists.
+    Run the lane in the same session and paste its output.
+  - **A burst is a range, never a point:** quote the median and the spread, not the min.
+  - **Warm ≠ cold.** A compute floor comes from a burst; throughput from the interleaved
+    lane. Never present one as the other.
+  - **Never derive "× off C" from `memcpy`** for a per-element codec — that is a category
+    error. The honest reference is `Codec/CRef.c`, a hand-written parser.
+  - **Never subtract two committed figures from different sessions.** An internal
+    inconsistency between two committed numbers _is_ a legitimate check.
+  - **Before timing anything, read the MEASUREMENT RULES** (`tasks.md` 6.1b): naive timing
+    reliably yields a wrong number (dead-code elimination, loop hoisting, cold-start means).
 
-  - `packedCands` was attributed **91**, then **32**, then **~430 ns/call**, then
-    **3 ns/call hot**, and in the compiled burst lane is **86 ns/call at `k = 1`**
-    and **106 at `k = 2`**. **The 3 is withdrawn, not qualified**: its sink was
-    `(…).length`, a constant, so the call was folded away. The 430 is a _memory_
-    figure wearing a compute label (first-touching a 4 KiB array). Treat the
-    remaining numbers as one lane each, and never as a sequence that "improved".
-  - The "ideal floor" was quoted as **6 ns/step**, then **16**, then **2.4**, then
-    **3.0**, and is **2.46–2.61 warm — recomputed from the two committed burst tables,
-    not remembered** (`codec-audit-round-nine` §2.5 / §2.8) **/ 15 cold** — the bare
-    point the summary table's cold cell holds; an earlier revision wrote `~15–18`, whose
-    `18` appears in no cell of any table in either document (review A-7). Every
-    earlier spelling of this interval in this file and in the README was a padded guess:
-    `~2.5–2.6`, `~2.6–2.7`, `~2.5–2.7` and `~2.6–3.0` were four intervals, **none of which
-    contained the committed cells** `2.50 / 2.61 / 2.57 / 2.46`. `codec-audit-round-eight`
-    S-2 caught two of them by noticing they disagreed with each other; the arithmetic
-    that settles all four is `min`/`max` over the table, and that is what to re-run. Each step of that sequence was a
-    different mistake: the 6 came from a lane that `Array.push`-ed every element
-    (floor plus n elements of growth); the 16 is a real number but _cold_; and the
-    2.4 was the **minimum of 5 decaying rounds** at an `8n` working set — the most
-    favourable endpoint of the wrong variant. `benchBurst` now reports
-    min/median/max over one L1-resident buffer, and 3.0 is its median.
-  - The `Array` read was quoted as **3**; the README's stamped tables are the
-    authority, and they give **65–67 ns per call** (burst medians, one read per call) with
-    **no** per-step figure — one read per call must not be divided by `n`. An earlier
-    revision of this file said "~14–18 (cold, per `n`) / ~78 ns per call", which
-    contradicted the README on both numbers and quoted the divided form the README now
-    explains is wrong (`codec-audit-round-seven` N-05).
-
-  **A three-reviewer audit (against `PAPER.md`/`README.md`) is on the record.**
-  It found the core pure and proved, and "ready to use" **false** for three
-  concrete reasons (no total-bijection `Iso` constructor; `ConsumesByte` never
-  derived for `seq`/`iso`; no single-value decode entry point) — all three fixed
-  in `Iso.ofTotal`, `seqConsumesByte`/`isoConsumesByte`, `decodeWholeOne` — all
-  format-agnostic, **none with an in-tree caller**, because `[S3]` means this
-  package ships no concrete codec. A `Codec/Examples.lean` (`u8`/`u16le`/`u16be`)
-  was written and then **removed**: that is `../lean-basen`'s territory, and adding
-  it here was a `[S3]` breach. It also found the remaining hole is `huniq` for
-  unequal-length `alt`. **Do not re-audit; continue from the box above.** One reviewer claim was **refuted** on inspection: the
-  paper's `iterate` does _not_ trivially satisfy `Iso.law` — substituting its two
-  `Just ∘ driver` directions into `apply a = some b ↔ unapply b = some a` gives
-  exactly the fixpoint-agreement claim, so `[D7]` is correct as written.
-
-  **Warm and cold are two different questions and the bench now prints both.**
-  `benchRatio` interleaves a same-size `memcpy` (right for a ratio to `memcpy`, but
-  it evicts the input, so the figure is _cold_); `benchBurst` runs back-to-back
-  calls in one window (the input stays hot, and the span clears the ~41 ns clock
-  granularity). A **floor** is a compute claim, so quote it from a burst; a
-  **throughput** figure comes from the interleaved lane. Never present one as the
-  other — that conflation is what made a 2.4 ns/step floor read as 16 and turned an
-  ~11× gap into a claimed ~3×.
-
-  **And a burst is a _range_, not a point.** `benchBurst` used to report the
-  minimum of its rounds and the rounds are not independent — they differ only in
-  cache warm-up, so the minimum is systematically the most favourable one. It now
-  prints min/median/max and the round count, over **one** buffer (the working set is
-  `n`, not `8n`; the old 8-buffer rotation is still printed as `(burst@8buf)`).
-  Quote the **median** and the range, never the min alone. The same rule as the rest
-  of this section: the lane is the source, and the lane now prints the spread it
-  always had.
-
-  So: **a number is sourced because the lane, run, prints it — not because a lane
-  exists.** Three rows were labelled with a lane and still did not match it. When
-  you quote a figure here, run the lane in the same session and paste its output.
-  This package has had **four distinct performance quantities** wrong at some point,
-  across fourteen recorded values: the ideal floor (6 → 15 → 2.4 → 3.0 → 2.46),
-  `packedCands` (91 → 32 → 430 → 3 → 75 → 86, the 3 withdrawn outright), the `Array`
-  read (3 → 11–18), and the "~11×" gap derived from a cherry-picked burst round. It
-  said **eight** until `codec-audit-round-eight` S-5 counted, and the count has been
-  wrong in both directions since: no reading of that parenthetical reaches eight, and
-  round nine's review (A-13) pointed out that "4 explicitly withdrawn" is itself a
-  remembered number — the sentence above marks exactly **one** value as withdrawn. So
-  this bullet now states the list and refuses to state a total: the quantities are the
-  four named, and the values are the ones enumerated in the arrows. A remembered count
-  is what this file forbids believing elsewhere, and that includes this bullet's own. **Two were caught
-  by the owner asking why two committed figures could not both be true, not by a
-  lane** — so an internal inconsistency between two numbers is itself a legitimate
-  check, and "it came from a lane" is not sufficient.
-
-  Withdrawn, because no lane ever produced them: the "~1,200–1,290 ns/byte",
-  "~8.5× floor", and "20–40× ceiling" figures that used to sit here. **Do not quote a
-  "× off C" ratio for a per-element codec measured against `memcpy`** — `memcpy`
-  moves a byte; a parser does per-element work, so the comparison is a category error
-  and the honest reference is a hand-written C _parser_. **This repo now measures
-  one** (`Codec/CRef.c` + `benchCReference`, bench-only, not Layer 2, not in the
-  axiom gate), value-checked against `decodeWhole` before it prints. Measured:
-  **Lean ≈ 4× the C parser** (28.6 / 27.0 ns/step vs 7.03 / 6.85), so the "10–21×"
-  figures are _Lean-relative_ and must never be quoted as "off C" — that was the
-  category error this bullet warned about, committed by omission while no C column
-  existed. Note also the Lean floor (`2.46–2.57`) is _faster_ than the C reference
-  (`6.85–7.03`) — the actual cells, not the `2.5`/`6.9` points an earlier revision
-  quoted, which were cells of no table:
-  C spends most of its time materialising an n-element value array, not parsing.
-  Before timing anything here read `tasks.md` 6.1b's MEASUREMENT RULES:
-  naive timing reliably produces a wrong number (dead-code elimination reporting
-  `0 ns/op`, loop hoisting, cold-start means).
+  The named causes a faster decoder must attack (detail in `[W6]`, not restated here): the
+  per-step `List` from `decodeArray`, `packedCands`' per-step `attach.map` rebuilding proof
+  terms, and the accumulator. The indexed `Array` read is _not_ the problem.
 
 - **Varint is a third measured quantity, and it is a different lane** —
   `basen-varint-performance` §2–§3. `../lean-basen` now carries its own C reference

@@ -189,12 +189,15 @@ over the same types, calling the same `decode`/`bdrop` and returning the same
 `Option (List UInt8)`, with a bit-identical result. Any exception to the
 structural requirement SHALL carry a recorded measurement justifying it.
 
-**Decode and encode SHALL be made as fast as possible in pure Lean, and their
-measured cost SHALL be attributed to named causes.** The requirement is
-**closeness to C, with no set threshold**: no ratio, MiB/s figure, or "× off C"
-multiple is to be asserted as a pass/fail bar, because a bar chosen by the tooling
-is tuned down to whatever is achievable rather than investigated. What SHALL be
-reported is the cost and its decomposition.
+**Decode and encode SHALL be made as close to hand-written C as is achievable, and their
+measured cost SHALL be attributed to named causes.** Closeness to C is the **standing
+goal of the work**: a codec earns its keep on a hot path, and "on a hot path" is judged
+against C. **How close is close enough is a judgement call, not a threshold** — no ratio,
+MiB/s figure, or "× off C" multiple SHALL be asserted as a gate, because a bar chosen by
+the tooling is tuned to whatever is achievable and a bar chosen instead of a judgement is
+the figure argued about in place of the work. A **named** cause is a priced trade or an
+accepted decision, never a lost guarantee; a named-but-_unexplained_ cause is a
+measurement question, not a failure.
 
 A measured decode or encode cost SHALL name its dominant terms, at minimum
 distinguishing (a) the memory access, (b) per-element allocation (a `List` result,
@@ -275,6 +278,25 @@ reflects.
   it, and — for a per-element codec — no ratio to `memcpy` is presented as its
   distance from C. An absolute "MiB/s" figure SHALL NOT be used as a threshold,
   because it is machine-dependent and is tuned down rather than investigated.
+
+#### Scenario: A gap to C is a judgement, not a failed gate
+
+- **WHEN** a decoder or encoder measures further from hand-written C than desired
+- **THEN** the distance is reported with its named causes and the verdict is a
+  judgement made on that decomposition — not a comparison of a ratio against a
+  constant. A named-and-accepted cause SHALL be recorded as a priced trade rather
+  than as a lost guarantee, and a named-but-unexplained cause SHALL be recorded as
+  a measurement question rather than a failure. The goal being closeness to C does
+  not make a remaining distance a defect.
+
+#### Scenario: Two ports' figures are not interchangeable
+
+- **WHEN** a figure is quoted from this package's port or from `../fstar-codec`'s
+- **THEN** it is attributed to the artifact it measures — native Lean here,
+  _extracted C_ there — because the two reach C by different mechanisms (making
+  the Lean fast vs. fixing what the extractor emits). A parity figure from one
+  SHALL NOT be presented as the other's, and each port's distance is judged on its
+  own decomposition.
 
 #### Scenario: A withdrawn figure does not reappear
 
