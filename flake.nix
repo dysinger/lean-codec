@@ -324,6 +324,96 @@
               touch "$out"
               runHook postBuild
             '';
+        # **The weakness-section census check.** The README's `[W1]`–`[W7]` entries used to
+        # sit under one heading, "Weaknesses (a lost guarantee, and the reason it was
+        # accepted)". That heading asserts a property of every entry, and it is **false of
+        # three** of them: `[W3]` is a machine-checked refutation of the paper's
+        # conjecture, `[W1]` is a definition-order cycle in the host language, and `[W7]`
+        # is a decision with a recorded withdrawal. You cannot "lose" `¬ (1 = 2)`.
+        #
+        # So the section is split into three groups (`Findings`, `Trust boundaries`,
+        # `Open work and scope`), and this check enforces the property that makes the
+        # split honest rather than decorative:
+        #
+        # 1. every `[Wn]`, `n` in `1..7`, is **defined** exactly once (an id prefix in
+        #    `<strong>` position, not a mere citation) — so re-grouping cannot drop one;
+        # 2. the group membership read **from the headings** equals the census the prose
+        #    states (3 / 2 / 2). The count is derived from where the entries are, not
+        #    from a constant beside them: a constant that agrees with itself is the
+        #    defect class this repo has recorded nineteen times.
+        #
+        # The denominator is the seven ids; the removals are none (a missing id is a
+        # failure, not a skip), and both are printed so a green run says what it read.
+        weaknesses-check =
+          pkgs.runCommand "codec-weakness-census"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+            }
+            ''
+              set -euo pipefail
+              runHook preBuild
+              cd ${self}
+              python3 - <<'PY'
+              import re, sys
+              src = open("README.md").read()
+              section = src.split("### Findings, trust boundaries, and open work", 1)
+              if len(section) != 2:
+                  sys.exit("README.md: the 'Findings, trust boundaries, and open work' "
+                           "section heading is missing")
+              body = section[1].split("\n---\n", 1)[0]
+
+              # Split the body at its `#### ` group headings; the ids defined under each
+              # heading are the group's membership. `**[Wn] ` is a definition; a bare
+              # `[Wn]` in prose is a citation and is deliberately not counted.
+              groups, current = {}, None
+              for line in body.splitlines():
+                  h = re.match(r"^#### (.+)$", line)
+                  if h:
+                      current = h.group(1).strip()
+                      groups[current] = []
+                      continue
+                  d = re.match(r"^\*\*\[(W[0-9]+)\]", line)
+                  if d and current is not None:
+                      groups[current].append(d.group(1))
+
+              defined = [i for ids in groups.values() for i in ids]
+              expected = [f"W{i}" for i in range(1, 8)]
+              problems = []
+              if sorted(defined) != expected:
+                  problems.append(
+                      f"ids defined by group headings are {defined}, "
+                      f"expected exactly {expected}")
+              dupes = {i for i in defined if defined.count(i) > 1}
+              if dupes:
+                  problems.append(f"defined more than once: {sorted(dupes)}")
+
+              # The census the prose states: 3 findings, 2 trust boundaries, 2 open/scope.
+              want = {"Findings": 3, "Trust boundaries": 2,
+                      "Open work and scope": 2}
+              got = {g: len(ids) for g, ids in groups.items()}
+              if got != want:
+                  problems.append(f"group sizes are {got}, the census says {want}")
+              if "**3 findings**, **2 trust boundaries**" not in body:
+                  problems.append("the prose census (3 findings, 2 trust boundaries, "
+                                  "2 open/scope) is not stated beside the table")
+
+              # The negation: the heading that made the false claim must not return.
+              if re.search(r"^### Weaknesses ", src, re.M):
+                  problems.append("the '### Weaknesses' heading is back; it asserts a "
+                                  "lost guarantee, which is false of [W1], [W3] and [W7]")
+
+              if problems:
+                  print("weakness-section census does not reconcile:")
+                  for p in problems:
+                      print("  " + p)
+                  sys.exit(1)
+              print("weakness census: 7 ids defined once "
+                    f"({', '.join(f'{g}={len(i)}' for g, i in groups.items())}), "
+                    "3 findings + 2 trust boundaries + 2 open/scope = 7")
+              PY
+              touch "$out"
+              runHook postBuild
+            '';
       in
       {
         # The default target builds the native library (`lake build` → `.olean`).
@@ -349,6 +439,9 @@
         # an environment walk (§2.3). A count in documentation with no command behind
         # it is the defect class this change closes.
         checks.values = values-check;
+        # The weakness section's census: 7 ids defined once, grouped 3/2/2, and the
+        # `### Weaknesses` heading (false of `[W1]`, `[W3]`, `[W7]`) stays gone.
+        checks.weaknesses = weaknesses-check;
 
         # Formatting check (treefmt).
         checks.formatting = treefmtModule.config.build.check self;

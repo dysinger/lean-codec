@@ -58,7 +58,9 @@ paper (a _departure_ — an observable-semantics change) or completes it (a
 _strengthening_ — no observable-semantics change). Each entry cites the paper's
 § and the Lean symbol that implements it, so a porter can read this one list and
 know exactly what to reproduce. Anchors `[D1]`–`[D10]`, `[S1]`–`[S7]` and `[W1]`–`[W7]`
-are stable cross-reference targets, shared with the code and the design docs — **and
+are stable cross-reference targets, shared with the code and the design docs — the `[Wn]`
+ids are defined in "Findings, trust boundaries, and open work" below, not here, because a
+finding is neither a departure nor a strengthening — **and
 `../fstar-codec` has a departures list of its own, whose ids are _not_ this one's:**
 the two share the `[Dn]` spelling and collide on it, and they point opposite ways on
 purpose (`[D2]`/`[D3]` here return the paper's pair list; `[D2]`/`[D3]` there return a
@@ -1040,14 +1042,35 @@ narrowed on top), and partial encoding is preserved. (The earlier wording — "e
 else is **kept**" — contradicted `[D7]`, which omits `iterate` entirely, and
 `[S2]`/`[D1]`, which change `token`'s carrier; `codec-audit-round-nine` §7.2.)
 
-### Weaknesses (a lost guarantee, and the reason it was accepted)
+### Findings, trust boundaries, and open work
 
 A **departure** changes observable semantics and a **strengthening** completes the paper
-without changing its meaning. A **weakness** is neither: it is something this package would
-like to guarantee and does not, stated with the reason. `../fstar-codec` keeps the same
-three-way split, and the section exists here because a record of what a package _gives up_
-is as much a part of its specification as the list of what it changes — without it, an
-absent guarantee is indistinguishable from one nobody thought of.
+without changing its meaning. The seven `[Wn]` entries below are neither, and they used to
+share one heading that called them all **weaknesses** — "something this package would like to
+guarantee and does not". Tested against that definition they split three ways, and the
+heading asserted something untrue of three of them: you cannot "have" `¬ (1 = 2)`, so
+`[W3]`'s refutation is not a shortfall. A reader who saw "7 weaknesses" inferred seven
+failures; the truth is **one open item (`[W6]`), two named trust seams, one scoping boundary
+and three findings about the paper or the host language**. The section still exists for the
+reason it always did — a record of what a package does _not_ guarantee is as much a part of
+its specification as the list of what it changes, and without it an absent guarantee is
+indistinguishable from one nobody thought of — so nothing here is deleted and no id is
+renumbered (`../fstar-codec` and this repo's archives cite them).
+
+**The census, and it is a check.** The seven entries are classified below as
+**3 findings**, **2 trust boundaries** and **2 open/scope** entries (`[W6]` open, `[W5]`
+scoping). `checks.weaknesses` (`flake.nix`) reads this file, asserts that every `[Wn]` for
+`n` in `1…7` is defined exactly once, and asserts those three counts by reading each
+entry's own group heading — so a re-grouping that drops an id, or a count that drifts from
+the groups it describes, is a build failure rather than a sentence.
+
+| group                                                      | ids                    | what the entry actually is                                                                                                |
+| ---------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Findings** — the paper was incomplete, and Lean shows it | `[W1]`, `[W3]`, `[W7]` | a refutation, an impossibility, or a decision with a recorded withdrawal. None is "would like to guarantee and does not". |
+| **Trust boundaries** — named, not hidden                   | `[W2]`, `[W4]`         | unproved by construction (`@[extern]` swaps only emitted C), recorded so "no axiom" is never read as "no trust".          |
+| **Open work and scope**                                    | `[W6]`, `[W5]`         | `[W6]` is the one entry that is literally an unfinished guarantee; `[W5]` is scoping (`[S3]`), not deficiency.            |
+
+#### Findings
 
 **[W1] `many` has no `Codec` value.** Unbounded repetition is proved as the
 `relRepeat`/`decodeRepeat`/`encodeRepeat` triple and surfaced as a first-class `Run` value,
@@ -1056,7 +1079,48 @@ never as a `Codec`. This was verified rather than assumed: a `Codec (List α)` b
 mutual-inductive escape fails the universe check. **The cost:** a consumer composing a
 format cannot write `many p` inline; it must go through `Run`. Accepted because the cycle is
 a fact about the encoding of `Codec`, not an omission, and an unbounded `Codec` would have
-made productivity undecidable.
+made productivity undecidable. **This is a finding, not a shortfall:** the missing object is
+unwritable in the host language, so the alternative was never available to be lost.
+
+**[W3] `huniq` is a hypothesis for every codec but `Codec.byte`.** `Codec.huniq_not_derivable`
+machine-checks that it does not follow from unambiguity plus productivity. **The cost:** a
+consumer whose format needs it must supply a proof, and for `alt` of unequal-length branches
+there is no general recipe. Accepted because the alternative is a false law; this is a
+theorem about the paper's own definition, not a gap in this implementation. **The refutation
+is the result:** the paper conjectured `huniq` derivable and Lean refutes it —
+`huniq_not_derivable_full` existentially quantifies a step relation that is unambiguous and
+productive yet admits `[true]` and `[false, false]` as two distinct fully-consuming lists of
+the same two-byte string (`huniq_not_derivable` is the small witness form) — so no amount
+of work here would turn this into a guarantee — the honest place for it is a citation, not a
+backlog.
+
+**[W7] A varint's width is not bounded by the library.** Recorded here because it is a
+property of the ecosystem's varint, which lives in `../lean-basen`
+(`BaseN.Varint`); core supplies no varint of its own (`[S3]`). `BaseN.Varint.varintValue`
+decodes to an unbounded `Nat`; the bound that _is_ proved (`varintValue_lt`: a run of `k`
+members decodes below `128^(k+1)`) is a function of the input's length, not a limit. There is no
+`EC_Overflow` analogue and no `UInt32` path. **The cost:** a consumer targeting a fixed-width
+wire format must join that bound to its own limit and cannot get a rejection. Accepted
+because a limit imposed at this layer could not be enforced at this layer; `../fstar-codec`
+splits the question across two layers (`[W10]` there records the resulting asymmetry as a
+gap). **This is a decision, not an omission:** a `UInt32` reject here would be a reject that
+lies, silently accepting on one path and not another — and the sibling's own record is that
+splitting the bound across two layers left its C path unable to round-trip part of the
+domain its spec admits (`[W10]` there), which is the failure mode the decision avoids.
+
+**The `EC_Overflow` reading is withdrawn, not deferred.** `basen-varint-radix`'s archived
+§11.6 said a future C path "should adopt `fstar`'s `EC_Overflow`-at-`2^32` rule" and, in the
+next sentence, that the choice "belongs to the change that builds the C path".
+`basen-varint-performance` **is** that change, and it decided against it (its `design.md`
+D2, derived from this repo's own three tests rather than from a sibling: a `UInt32` reject
+adds a case to every law over the fold, `Nat` is unbounded, and the layer has one honest
+object). Its C reference parser `BaseN/CRefVarint.c` therefore **does not reject either**,
+so the yardstick and the spec are the same function on every input the lane feeds them —
+the alternative would have been a reference that measured a different function. What
+changed is that the "should adopt" sentence is no longer a live instruction; the entry
+itself is unchanged.
+
+#### Trust boundaries
 
 **[W2] C reach is three primitives, not a path per combinator.** `byteSlice`, `blitBytes`
 and `findByte` are the three `@[extern]` declarations in the library; the packed
@@ -1067,12 +1131,6 @@ Lean. Accepted because a per-combinator C path is C that parses structure, which
 rules forbid outside the bench reference; `../fstar-codec` makes the opposite trade (`[W6]`
 there: "a C path for every combinator, not 8 leaves" is a stated _goal_).
 
-**[W3] `huniq` is a hypothesis for every codec but `Codec.byte`.** `Codec.huniq_not_derivable`
-machine-checks that it does not follow from unambiguity plus productivity. **The cost:** a
-consumer whose format needs it must supply a proof, and for `alt` of unequal-length branches
-there is no general recipe. Accepted because the alternative is a false law; this is a
-theorem about the paper's own definition, not a gap in this implementation.
-
 **[W4] The two layers are never conflated, so Layer 2 is unproved.** `byteSlice`,
 `blitBytes` and `findByte` are the three `@[extern]` primitives, and `commitRemainder` is
 the axiom-clean wrapper whose C `memcpy` sits behind them — together a named runtime trust
@@ -1082,11 +1140,15 @@ for `Classical.choice` will find Layer 2 clean for a reason that is not proof. A
 because `@[extern]` swaps only emitted C — the kernel sees the Lean body — so there is
 nothing to prove _in_ Lean; pretending otherwise would be the defect.
 
+#### Open work and scope
+
 **[W5] `[S3]` means no concrete format ships here.** Core supplies combinators, not codecs;
 `../lean-basen` is where concrete formats live. **The cost:** a user cannot decode anything
 without a downstream package, and a `Codec/Examples.lean` written here was removed as an
 `[S3]` breach. Accepted because the paper is about the combinator layer, and a bundled
-format would make this package's spec surface depend on a domain.
+format would make this package's spec surface depend on a domain. **This is scoping, not a
+shortfall:** `[S3]` is an architecture choice with a stated boundary, and the package that
+ships the formats is `../lean-basen`.
 
 **[W6] Speed is not yet at C, and the gap is attributed but not closed.** The stamped table
 above gives **`3.2×`** in its current vintage (`27.11 / 8.44 = 3.212`, `27.45 / 8.55 =
@@ -1099,30 +1161,8 @@ so the section treats `~3.2×` and `~4×` as one claim within the lane's noise. 
 cost:** a user with a hot path pays that factor — and it is a ratio of two lanes, so it is
 re-measured rather than remembered. Accepted as _open work_ rather than a settled limit — the owner has
 set no ratio to hit, and any figure here must come from the lane that printed it, never from
-this sentence.
-
-**[W7] A varint's width is not bounded by the library.** Recorded here because it is a
-property of the ecosystem's varint, which lives in `../lean-basen`
-(`BaseN.Varint`); core supplies no varint of its own (`[S3]`). `BaseN.Varint.varintValue`
-decodes to an unbounded `Nat`; the bound that _is_ proved (`varintValue_lt`: a run of `k`
-members decodes below `128^(k+1)`) is a function of the input's length, not a limit. There is no
-`EC_Overflow` analogue and no `UInt32` path. **The cost:** a consumer targeting a fixed-width
-wire format must join that bound to its own limit and cannot get a rejection. Accepted
-because a limit imposed at this layer could not be enforced at this layer; `../fstar-codec`
-splits the question across two layers (`[W10]` there records the resulting asymmetry as a
-gap).
-
-**The `EC_Overflow` reading is withdrawn, not deferred.** `basen-varint-radix`'s archived
-§11.6 said a future C path "should adopt `fstar`'s `EC_Overflow`-at-`2^32` rule" and, in the
-next sentence, that the choice "belongs to the change that builds the C path".
-`basen-varint-performance` **is** that change, and it decided against it (its `design.md`
-D2, derived from this repo's own three tests rather than from a sibling: a `UInt32` reject
-adds a case to every law over the fold, `Nat` is unbounded, and the layer has one honest
-object). Its C reference parser `BaseN/CRefVarint.c` therefore **does not reject either**,
-so the yardstick and the spec are the same function on every input the lane feeds them —
-the alternative would have been a reference that measured a different function. The
-weakness recorded here is unchanged; what changed is that the "should adopt" sentence is no
-longer a live instruction.
+this sentence. **This is the only entry in this section where "something this package would
+like to guarantee and does not" is literally true.**
 
 ---
 

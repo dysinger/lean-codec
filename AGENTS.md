@@ -81,9 +81,17 @@ Guidance for AI coding agents working in this repository.
 > says so — `fstar-codec` splits that question across two layers with two different answers,
 > so there is no single behaviour to copy.
 >
-> **Weaknesses (`lean-codec` `README.md`).** `[W1]`–`[W7]` now record what this package gives
-> up, each with its cost and the reason accepted. The section existed nowhere before, which
-> meant an absent guarantee was indistinguishable from one nobody had thought of.
+> **The `[Wn]` section (`lean-codec` `README.md`).** `[W1]`–`[W7]` record what this package
+> does not guarantee, each with its cost and the reason accepted. The section existed nowhere
+> before, which meant an absent guarantee was indistinguishable from one nobody had thought
+> of. **Its original heading, "Weaknesses (a lost guarantee…)", was itself a false claim and
+> is gone:** tested against that definition the seven split into three **findings** (`[W1]`,
+> `[W3]`, `[W7]` — a host-language impossibility, a refutation of the paper's conjecture, and
+> a decision with a withdrawal record: you cannot "lose" `¬ (1 = 2)`), two **trust
+> boundaries** (`[W2]`, `[W4]`), and two **open work / scope** entries (`[W6]`, the only
+> literal shortfall, and `[W5]`). Ids are unrenumbered (archives and `../fstar-codec` cite
+> them) and the census is a check — `checks.weaknesses` asserts all seven are defined once
+> and that the groups are 3 / 2 / 2.
 >
 > ### The two reviews, and the defect class they both found
 >
@@ -1391,6 +1399,7 @@ nix build .#checks.aarch64-darwin.gate-lines   # README's quoted gate block vs a
 nix build .#checks.aarch64-darwin.values       # README's stated value counts, re-derived
 nix build .#checks.aarch64-darwin.reviews      # reviewer ids reconcile both directions
 nix build .#checks.aarch64-darwin.mirror       # gen-axioms.lean's mirrors are not drifted
+nix build .#checks.aarch64-darwin.weaknesses    # the [Wn] census: 7 once, grouped 3/2/2
 ```
 
 **`gate-lines` and `values` are the two `codec-drift-closure` added, and they exist because
