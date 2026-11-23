@@ -63,11 +63,24 @@ violates (`y`'s `"a"` is a prefix of `x`'s `"ab"` but `y ≠ x`).
 
 **What is still not proved, stated rather than implied.** The committed decoder's
 *completeness* — that `decodeOne d a i` succeeds whenever `decodeArray d a i` is
-non-empty, hence `decodeOne` *equals* the unique result — is **not** proved here.
-`decodeOne_mem` gives soundness unconditionally; the composition above gives the
-uniqueness half the gate needs. The remaining step is the `seq` commitment (the
-first `d₁` result may be a dead end), which is exactly the case the gating contract
-is about and which is recorded as open rather than advertised as done.
+non-empty, hence `decodeOne` *equals* the unique result — is **not** proved here,
+and it is **not provable as stated**: it is *false*. `decodeOne_mem` gives soundness
+unconditionally; the composition above gives the uniqueness half the gate needs. The
+remaining step is the `seq` commitment (the first `d₁` result may be a dead end),
+which is exactly the case the gating contract is about.
+
+**The refutation, and why the obvious hypothesis does not rescue it.**
+`decodeOne_not_complete_of_functional_aligned` (end of this file) exhibits a
+description with **exactly one** `decodeArray` result at cursor 0 while `decodeOne`
+returns `none` — so `Functional d ∧ RelAligned (Rel d)`, the pair that closes
+*uniqueness*, does **not** imply completeness. The cause is visible: `decodeOne`
+commits inside the **sub-descriptions**, and the ambiguity lives in a
+sub-description (`Functional p` is false while the composition still has one result,
+because `d₂` kills the ambiguity after the fact). A hypothesis stated on the whole
+`Codec` value cannot see that, so the correct gate — still unimplemented — is a
+completeness property that **distributes over the constructors**, in the shape of
+`Productive`/`ConsumesByte`. The section at the end of this file carries the
+argument; the theorem carries the proof.
 
 The unconditional `decode (d₁ | d₂) s = decode d₁ s ++ decode d₂ s` law is **not
 touched** — `decode`/`decodeArray` remain the full backtracking union; `decodeOne`
@@ -466,5 +479,73 @@ theorem decodeArray_unique_byte (a : Array UInt8) (i : Nat) :
       (x₁, c₁) ∈ decodeArray Codec.byte a i → (x₂, c₂) ∈ decodeArray Codec.byte a i →
       x₁ = x₂ ∧ c₁ = c₂ :=
   decodeArray_unique Codec.byte functional_byte relAligned_byte a i
+
+/-! ### Why `decodeOne`'s completeness is not provable, and what the right gate is
+
+The module header records completeness as open. This section **closes it as a
+refutation**: the property is not merely unproved, it is **false**, so no amount of
+further proof work produces it. What is worth having instead is the statement of
+*which* hypothesis fails to imply it — that is the theorem below.
+
+The counterexample is small and machine-checked. Let
+
+* `p  = alt (pure 0) byte`      — two results at cursor 0: `(0, 0)` and `(b, 1)`;
+* `d₂ = satisfy isOne`           — succeeds iff the byte at the cursor is `1`;
+* `d  = seq p d₂`.
+
+On `#[2, 1]` at cursor 0, `p`'s first result `(0, 0)` sends `d₂` to cursor `0`,
+where the byte is `2` and `d₂` rejects it; `p`'s second result `(2, 1)` sends `d₂`
+to cursor `1`, where the byte is `1` and it succeeds. `decodeOne` commits to the
+first result, so it returns `none` — while `decodeArray`, which explores both,
+returns exactly one result, `((2, 1), 2)`.
+
+**The consequence, stated carefully.** At cursor 0, `d` has *at most one* result, so
+the conclusion of `decodeArray_unique` holds of `d` — the pair
+`Functional d ∧ RelAligned (Rel d)` is satisfiable *for `d`* — and yet `decodeOne d`
+fails. So that pair, which is exactly what closes the *uniqueness* question, **cannot
+close the completeness question**. The mismatch has a visible cause: `decodeOne`
+recurses into the **sub-descriptions**, and `Functional`/`RelAligned` are properties
+of the **composed** description. Here `Functional p` is *false* (value `0` sits at
+both length 0 and length 1) while the composition still has one result, because
+`d₂` kills the ambiguity after the fact. A hypothesis stated on the whole description
+cannot see a sub-description's ambiguity, and the `seq` commitment is decided
+sub-description by sub-description.
+
+This is why the honest gate is **not** `Functional ∧ RelAligned` but a
+completeness hypothesis that distributes over the constructors — "every
+sub-description's first committed result is a successful one", i.e. a property of the
+description's *shape*, not of its result set. `Codec.Productive`/`Codec.ConsumesByte`
+are the precedents: recursive properties of a `Codec` value that distribute, stated
+once and consumed per-constructor. Stating completeness that way is the correct next
+step, and it is **not** done here; what is done is that the weaker hypothesis is
+proved insufficient, so the next attempt does not repeat it.
+
+`[Quot.sound]`-only, and `decodeArray`/`decode` are untouched: `decodeOne` remains a
+distinct, sound-only surface. -/
+
+/-- `decodeOne`'s witness `d₂`: accept only the byte `1`. Written as a `match` rather
+than `(· == 1)` deliberately — `UInt8`'s `BEq` path carries `Classical.choice` through
+`decide`, which would put this section outside the axiom gate. -/
+def evalIsOne (b : UInt8) : Bool := match b with | 1 => true | _ => false
+
+/-- **`Functional ∧ RelAligned` does not imply `decodeOne` completeness.**
+`decodeArray` has exactly one result at cursor 0; `decodeOne` returns `none`.
+
+This is the refutation the section above describes, in one statement: the composite
+`d` is singled out (at most one result, so the uniqueness hypotheses can hold) while
+the committed decoder fails, because the ambiguity lives in the sub-description `p`
+and is resolved only after the commitment. `[Quot.sound]`-only. -/
+theorem decodeOne_not_complete_of_functional_aligned :
+    decodeArray
+        (Codec.seq (Codec.alt (Codec.pure (0 : UInt8)) Codec.byte)
+          (Codec.satisfy evalIsOne)) #[2, 1] 0 = [((2, 1), 2)] ∧
+      decodeOne
+        (Codec.seq (Codec.alt (Codec.pure (0 : UInt8)) Codec.byte)
+          (Codec.satisfy evalIsOne)) #[2, 1] 0 = none := by
+  refine ⟨?_, ?_⟩
+  · unfold decodeArray evalIsOne
+    decide +kernel
+  · unfold decodeOne evalIsOne
+    decide +kernel
 
 end Codec

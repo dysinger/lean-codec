@@ -175,8 +175,14 @@ Core _also_ ships a committed-choice decoder, `Codec.decodeOne`
 (`Codec/DecodeOne.lean`), whose `alt` is `orElse` (first non-`none` branch) and
 whose `seq` commits to the **first** `d₁` result. It is sound (`decodeOne_mem`:
 every result is a genuine `decodeArray` result) but **not complete** — it can
-return `none` where `decodeArray` has results — and its completeness is recorded as
-**open**, not claimed. So "`|` is backtracking union" is a statement about the
+return `none` where `decodeArray` has results — and completeness is not merely
+unproved but **false**: `decodeOne_not_complete_of_functional_aligned` exhibits a
+description with exactly one `decodeArray` result while `decodeOne` returns `none`,
+so even `Functional d ∧ RelAligned (Rel d)` (the pair that closes _uniqueness_) does
+not imply it. The obstruction is structural: `decodeOne` commits inside the
+**sub**-descriptions, so the gate has to distribute over the constructors the way
+`Productive` does — a hypothesis about the whole `Codec` value cannot see a
+sub-description's ambiguity. So "`|` is backtracking union" is a statement about the
 relation and the list decoder; a second, explicitly gated surface exists and a
 porter who wants only the paper's semantics should ignore it. **Why the pair is worth
 shipping rather than picking one:** the relation is what the _laws_ are stated over, and
@@ -790,18 +796,18 @@ above says **7 + 8** rather than printing a single number that mixes the two kin
 omitted a whole public module. Every file below is public, ships gated laws, and is
 part of what a porter must reproduce:
 
-| module                   | what it is                                                                                                                                                                                            | sample gated laws                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `Codec/Codec.lean`       | `Bytes n`, `Rel`, the `Codec` AST, `decode`/`encode`                                                                                                                                                  | `Codec.decode_spec`, `Codec.encode_rel`                    |
-| `Codec/Iso.lean`         | `Iso`, the structural isos, `foldl`/`foldr`                                                                                                                                                           | `Iso.unfoldBy_sound`, `Iso.counterMeasureDecreases`        |
-| `Codec/Sound.lean`       | the roundtrip/bidir laws, the hypothesis families                                                                                                                                                     | `Codec.roundtrip`, `Codec.huniq_not_derivable`             |
-| `Codec/Combinators.lean` | the bounded `Codec` values and the `takeWhile` triple (no `sepBy`/`chainl1`/`chainr1` symbol exists — the module's own header says so and an earlier row claimed them, `codec-audit-round-nine` §7.8) | `Codec.decodeTakeWhile_spec`                               |
-| `Codec/Encode.lean`      | the encoder's accumulator lemmas (the encoder's _soundness_ law is `Codec.encode_rel`, in `Sound.lean`)                                                                                               | `Codec.fastEncodeRepeat_eq`                                |
-| `Codec/Decode.lean`      | `decodeFull` (the `Run` combinator)                                                                                                                                                                   | `Codec.decodeFull_spec`                                    |
-| `Codec/Packed.lean`      | Layer 1: `decodeArray`, `decodeWhole`                                                                                                                                                                 | `Codec.decodeArray_eq`                                     |
-| **`Codec/Normal.lean`**  | **`[D4]`'s quotient layer: `Normal`/`Normalizer`/`fill`/`decodeNormal`**                                                                                                                              | `Codec.decodeNormal_encode`, `Codec.decodeNormal_of_fixed` |
-| `Codec/DecodeOne.lean`   | the committed-choice `decodeOne` (sound, completeness open — `[D3]`)                                                                                                                                  | `Codec.decodeOne_mem`, `Codec.decodeArray_unique`          |
-| `Codec/ByteSlice.lean`   | Layer 2: the named C trust seams                                                                                                                                                                      | `Codec.findByte_spec`                                      |
+| module                   | what it is                                                                                                                                                                                            | sample gated laws                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `Codec/Codec.lean`       | `Bytes n`, `Rel`, the `Codec` AST, `decode`/`encode`                                                                                                                                                  | `Codec.decode_spec`, `Codec.encode_rel`                                                                 |
+| `Codec/Iso.lean`         | `Iso`, the structural isos, `foldl`/`foldr`                                                                                                                                                           | `Iso.unfoldBy_sound`, `Iso.counterMeasureDecreases`                                                     |
+| `Codec/Sound.lean`       | the roundtrip/bidir laws, the hypothesis families                                                                                                                                                     | `Codec.roundtrip`, `Codec.huniq_not_derivable`                                                          |
+| `Codec/Combinators.lean` | the bounded `Codec` values and the `takeWhile` triple (no `sepBy`/`chainl1`/`chainr1` symbol exists — the module's own header says so and an earlier row claimed them, `codec-audit-round-nine` §7.8) | `Codec.decodeTakeWhile_spec`                                                                            |
+| `Codec/Encode.lean`      | the encoder's accumulator lemmas (the encoder's _soundness_ law is `Codec.encode_rel`, in `Sound.lean`)                                                                                               | `Codec.fastEncodeRepeat_eq`                                                                             |
+| `Codec/Decode.lean`      | `decodeFull` (the `Run` combinator)                                                                                                                                                                   | `Codec.decodeFull_spec`                                                                                 |
+| `Codec/Packed.lean`      | Layer 1: `decodeArray`, `decodeWhole`                                                                                                                                                                 | `Codec.decodeArray_eq`                                                                                  |
+| **`Codec/Normal.lean`**  | **`[D4]`'s quotient layer: `Normal`/`Normalizer`/`fill`/`decodeNormal`**                                                                                                                              | `Codec.decodeNormal_encode`, `Codec.decodeNormal_of_fixed`                                              |
+| `Codec/DecodeOne.lean`   | the committed-choice `decodeOne` (sound; completeness **refuted**, not open — `[D3]`)                                                                                                                 | `Codec.decodeOne_mem`, `Codec.decodeArray_unique`, `Codec.decodeOne_not_complete_of_functional_aligned` |
+| `Codec/ByteSlice.lean`   | Layer 2: the named C trust seams                                                                                                                                                                      | `Codec.findByte_spec`                                                                                   |
 
 **`Iso.law` is a _field_, not a law of this library**, and an earlier revision of the
 table above listed it as one. It is the third field of `structure Iso` — the inverse
@@ -1622,14 +1628,14 @@ elision is stated rather than assumed.
 <!-- BEGIN GENERATED gate-lines -->
 
 ```
-axiom gate: 345 public theorems covered (0 explicit exclusion(s))
-axiom gate: 427 public theorems partitioned, 345 gated and 82 allowlisted
-axiom gate: 140 public definitions covered, 115 mentioned and 25 allowlisted (mention proxy)
-axiom gate: definitions dropped by the name classifier — 54 removed + 140 kept = 194 candidates, all removals reason-recorded; by pattern (6 of 12 remove exactly one; 0 uncounted): casesOn 8, recOn 8,…
-axiom gate: 12 def-name patterns enumerated, each matching a recorded non-surface declaration; their per-pattern counts are asserted by the def-classifier arm above (54 of 194 candidates removed)
-axiom gate: header numbers verified (427 = 345 + 82; defs 140 = 115 + 25)
-axiom gate: constant kinds — thm 771 (gated + allowlisted), def 348 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 30 (machinery, not walked); globally 1355 `opaque` and…
-axiom gate: stated footprints verified (771 theorem docstrings scanned, 153 mention a footprint spelling; 170 claim site(s) found = 157 checked + 13 skipped as 0 other-theorem + 0 no-owner + 13 `def`-…
+axiom gate: 346 public theorems covered (0 explicit exclusion(s))
+axiom gate: 428 public theorems partitioned, 346 gated and 82 allowlisted
+axiom gate: 141 public definitions covered, 116 mentioned and 25 allowlisted (mention proxy)
+axiom gate: definitions dropped by the name classifier — 54 removed + 141 kept = 195 candidates, all removals reason-recorded; by pattern (6 of 12 remove exactly one; 0 uncounted): casesOn 8, recOn 8,…
+axiom gate: 12 def-name patterns enumerated, each matching a recorded non-surface declaration; their per-pattern counts are asserted by the def-classifier arm above (54 of 195 candidates removed)
+axiom gate: header numbers verified (428 = 346 + 82; defs 141 = 116 + 25)
+axiom gate: constant kinds — thm 774 (gated + allowlisted), def 350 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 30 (machinery, not walked); globally 1355 `opaque` and…
+axiom gate: stated footprints verified (774 theorem docstrings scanned, 154 mention a footprint spelling; 171 claim site(s) found = 158 checked + 13 skipped as 0 other-theorem + 0 no-owner + 13 `def`-…
 axiom gate: propProjections covers every bare projection (9 listed)
 axiom gate: propProjections entries are all bare projections (9 listed of 12 bare projections in the namespaces; the rest are the `dec`-suffixed three, classified by suffix)
 axiom gate: footprint labels — 9 emitted by the classifier, all 9 declared, all 9 classified, and all 9 classes exercised in BOTH directions by a semantics-written probe (so a right-key/wrong-class re…

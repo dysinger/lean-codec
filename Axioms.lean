@@ -159,10 +159,10 @@ Gated footprint distribution — **generated** from the same `collectAxioms` res
 | --- | --- |
 | `[propext, Quot.sound]` | 220 |
 | `[propext]` | 94 |
-| `[Quot.sound]` | 4 |
+| `[Quot.sound]` | 5 |
 | axiom-free | 27 |
 | anything else | 0 |
-| **total** | **345** |
+| **total** | **346** |
 
 `[propext, Classical.choice, Quot.sound]` rows: **0** — every gated law is
 inside the discipline.
@@ -1301,6 +1301,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.decodeNormal_encode
   ,`Codec.decodeNormal_of_fixed
   ,`Codec.decodeOne_mem
+  ,`Codec.decodeOne_not_complete_of_functional_aligned
   ,`Codec.decodeRepeat_eq
   ,`Codec.decodeRepeat_mem_iff_general
   ,`Codec.decodeRepeat_spec
@@ -1830,15 +1831,15 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 427
+  let expectedPub := 428
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
-  let expectedGated := 345
+  let expectedGated := 346
   let expectedAllow := 82
-  let expectedDefs := 140
-  let expectedMentioned := 115
+  let expectedDefs := 141
+  let expectedMentioned := 116
   let expectedDefAllow := 25
   let mut bad : Array String := #[]
   if pub.size != expectedPub then
@@ -2089,7 +2090,7 @@ There are three numbers, not one, and they move for **different** reasons:
 
 Update all three **together with the log line**, and read the log for the current values
 rather than trusting these constants. -/
-def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (157, 153, 0, 0, 13)
+def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (158, 154, 0, 0, 13)
 
 /-- **The footprint vocabulary: ONE list, in matching order, read by everything.**
 
@@ -2347,7 +2348,7 @@ when they disagree, so a spelling removed from the vocabulary fails as a **blind
 count rather than as a mystery. Deleting one is the mutation test: remove
 `` "`[propext]" `` from `footprintClaimPhrases` and the arm fails naming the docstrings
 that spelling was reading. -/
-def expectedVocabularyCounts : Nat × Nat × Nat := (143, 0, 144)
+def expectedVocabularyCounts : Nat × Nat × Nat := (144, 0, 145)
 
 /-- The allowlisted theorems' footprint decomposition, **asserted term by term**.
 
@@ -3592,6 +3593,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.decodeOne_mem' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.decodeOne_mem
+/-- info: 'Codec.decodeOne_not_complete_of_functional_aligned' depends on axioms: [Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.decodeOne_not_complete_of_functional_aligned
 /-- info: 'Codec.decodeRepeat_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.decodeRepeat_eq
