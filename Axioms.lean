@@ -157,12 +157,12 @@ Gated footprint distribution — **generated** from the same `collectAxioms` res
 
 | footprint | count |
 | --- | --- |
-| `[propext, Quot.sound]` | 220 |
-| `[propext]` | 94 |
-| `[Quot.sound]` | 5 |
-| axiom-free | 27 |
+| `[propext, Quot.sound]` | 230 |
+| `[propext]` | 100 |
+| `[Quot.sound]` | 7 |
+| axiom-free | 28 |
 | anything else | 0 |
-| **total** | **346** |
+| **total** | **365** |
 
 `[propext, Classical.choice, Quot.sound]` rows: **0** — every gated law is
 inside the discipline.
@@ -1163,6 +1163,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.Bytes.ext_iff
   ,`Codec.CandAligned_tail
   ,`Codec.Fin.cast_val
+  ,`Codec.FirstResult.of_totalFirst
   ,`Codec.Nat.eq_irrel
   ,`Codec.Normal.ext
   ,`Codec.Normal.ext_iff
@@ -1353,6 +1354,9 @@ def gatedNames : List Lean.Name := [
   ,`Codec.encode_ne_none
   ,`Codec.encode_of_decode
   ,`Codec.encode_rel
+  ,`Codec.eq_nil_of_head?_eq_none
+  ,`Codec.exists_decodeOne_of_firstResult
+  ,`Codec.exists_decodeOne_of_totalFirst
   ,`Codec.fastEncodeRepeatAcc_eq
   ,`Codec.fastEncodeRepeatAcc_full_size
   ,`Codec.fastEncodeRepeatAcc_full_toList
@@ -1369,11 +1373,18 @@ def gatedNames : List Lean.Name := [
   ,`Codec.findFrom_least
   ,`Codec.findFrom_min
   ,`Codec.findFrom_sound
+  ,`Codec.firstResult_alt
+  ,`Codec.firstResult_byte
+  ,`Codec.firstResult_empty
+  ,`Codec.firstResult_pure
+  ,`Codec.firstResult_satisfy
+  ,`Codec.flatMap_singleton_eq_map
   ,`Codec.foldl_push_append
   ,`Codec.foldl_push_data
   ,`Codec.functional_byte
   ,`Codec.functional_iff_relFunctional
   ,`Codec.functional_pure
+  ,`Codec.head?_flatMap_cons
   ,`Codec.huniq_byte
   ,`Codec.huniq_not_derivable
   ,`Codec.huniq_not_derivable_full
@@ -1395,6 +1406,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.mem_packedCands
   ,`Codec.nil_append_size
   ,`Codec.nil_append_toList
+  ,`Codec.not_firstResult_counterexample
   ,`Codec.not_lengthDet_alignedNotLengthDetWitness
   ,`Codec.not_productive_pure
   ,`Codec.ofFn_concat
@@ -1472,6 +1484,13 @@ def gatedNames : List Lean.Name := [
   ,`Codec.sub_sub_eq
   ,`Codec.sub_sub_sub
   ,`Codec.suffix_consumed_lt
+  ,`Codec.totalFirst_alt
+  ,`Codec.totalFirst_byte
+  ,`Codec.totalFirst_empty
+  ,`Codec.totalFirst_iso
+  ,`Codec.totalFirst_pure
+  ,`Codec.totalFirst_satisfy
+  ,`Codec.totalFirst_seq
   ,`Codec.unambiguous_byte
   ,`Codec.uniqCounterexample_pair
   ,`Codec.uniqCounterexample_productive
@@ -1831,15 +1850,15 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 428
+  let expectedPub := 447
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
-  let expectedGated := 346
+  let expectedGated := 365
   let expectedAllow := 82
-  let expectedDefs := 141
-  let expectedMentioned := 116
+  let expectedDefs := 143
+  let expectedMentioned := 118
   let expectedDefAllow := 25
   let mut bad : Array String := #[]
   if pub.size != expectedPub then
@@ -3179,6 +3198,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.Fin.cast_val' does not depend on any axioms -/
 #guard_msgs in
 #print axioms Codec.Fin.cast_val
+/-- info: 'Codec.FirstResult.of_totalFirst' does not depend on any axioms -/
+#guard_msgs in
+#print axioms Codec.FirstResult.of_totalFirst
 /-- info: 'Codec.Nat.eq_irrel' does not depend on any axioms -/
 #guard_msgs in
 #print axioms Codec.Nat.eq_irrel
@@ -3749,6 +3771,15 @@ why it was fixed instead of documented.
 /-- info: 'Codec.encode_rel' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.encode_rel
+/-- info: 'Codec.eq_nil_of_head?_eq_none' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.eq_nil_of_head?_eq_none
+/-- info: 'Codec.exists_decodeOne_of_firstResult' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.exists_decodeOne_of_firstResult
+/-- info: 'Codec.exists_decodeOne_of_totalFirst' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.exists_decodeOne_of_totalFirst
 /-- info: 'Codec.fastEncodeRepeatAcc_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.fastEncodeRepeatAcc_eq
@@ -3797,6 +3828,24 @@ why it was fixed instead of documented.
 /-- info: 'Codec.findFrom_sound' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.findFrom_sound
+/-- info: 'Codec.firstResult_alt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.firstResult_alt
+/-- info: 'Codec.firstResult_byte' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.firstResult_byte
+/-- info: 'Codec.firstResult_empty' depends on axioms: [Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.firstResult_empty
+/-- info: 'Codec.firstResult_pure' depends on axioms: [Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.firstResult_pure
+/-- info: 'Codec.firstResult_satisfy' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.firstResult_satisfy
+/-- info: 'Codec.flatMap_singleton_eq_map' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.flatMap_singleton_eq_map
 /-- info: 'Codec.foldl_push_append' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.foldl_push_append
@@ -3812,6 +3861,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.functional_pure' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.functional_pure
+/-- info: 'Codec.head?_flatMap_cons' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.head?_flatMap_cons
 /-- info: 'Codec.huniq_byte' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.huniq_byte
@@ -3875,6 +3927,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.nil_append_toList' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.nil_append_toList
+/-- info: 'Codec.not_firstResult_counterexample' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.not_firstResult_counterexample
 /-- info: 'Codec.not_lengthDet_alignedNotLengthDetWitness' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.not_lengthDet_alignedNotLengthDetWitness
@@ -4106,6 +4161,27 @@ why it was fixed instead of documented.
 /-- info: 'Codec.suffix_consumed_lt' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.suffix_consumed_lt
+/-- info: 'Codec.totalFirst_alt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.totalFirst_alt
+/-- info: 'Codec.totalFirst_byte' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.totalFirst_byte
+/-- info: 'Codec.totalFirst_empty' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.totalFirst_empty
+/-- info: 'Codec.totalFirst_iso' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.totalFirst_iso
+/-- info: 'Codec.totalFirst_pure' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.totalFirst_pure
+/-- info: 'Codec.totalFirst_satisfy' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.totalFirst_satisfy
+/-- info: 'Codec.totalFirst_seq' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.totalFirst_seq
 /-- info: 'Codec.unambiguous_byte' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.unambiguous_byte

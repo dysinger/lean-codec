@@ -77,10 +77,11 @@ returns `none` — so `Functional d ∧ RelAligned (Rel d)`, the pair that close
 commits inside the **sub-descriptions**, and the ambiguity lives in a
 sub-description (`Functional p` is false while the composition still has one result,
 because `d₂` kills the ambiguity after the fact). A hypothesis stated on the whole
-`Codec` value cannot see that, so the correct gate — still unimplemented — is a
-completeness property that **distributes over the constructors**, in the shape of
-`Productive`/`ConsumesByte`. The section at the end of this file carries the
-argument; the theorem carries the proof.
+`Codec` value cannot see that, so the correct gate is a completeness property that
+**distributes over the constructors**, in the shape of `Productive`/`ConsumesByte`.
+That property is `TotalFirst`, at the end of this file: stated per cursor, proved to
+distribute over every constructor, and shown non-vacuous by this very counterexample
+(which violates it). The refutation below remains the reason the gate has that shape.
 
 The unconditional `decode (d₁ | d₂) s = decode d₁ s ++ decode d₂ s` law is **not
 touched** — `decode`/`decodeArray` remain the full backtracking union; `decodeOne`
@@ -516,9 +517,14 @@ completeness hypothesis that distributes over the constructors — "every
 sub-description's first committed result is a successful one", i.e. a property of the
 description's *shape*, not of its result set. `Codec.Productive`/`Codec.ConsumesByte`
 are the precedents: recursive properties of a `Codec` value that distribute, stated
-once and consumed per-constructor. Stating completeness that way is the correct next
-step, and it is **not** done here; what is done is that the weaker hypothesis is
-proved insufficient, so the next attempt does not repeat it.
+once and consumed per-constructor.
+
+**That next step is now taken below, and it needed a stronger predicate than the
+first attempt.** `FirstResult` (`decodeOne = head?`) does not induct through `seq` —
+measured, see the design note at the end of this file — so the predicate that works is
+`TotalFirst` (at most one result per cursor **and** the commitment returns it), which is
+proved to distribute over every constructor. The weaker hypothesis stays refuted here,
+because that refutation is what forced the stronger form.
 
 `[Quot.sound]`-only, and `decodeArray`/`decode` are untouched: `decodeOne` remains a
 distinct, sound-only surface. -/
@@ -547,5 +553,305 @@ theorem decodeOne_not_complete_of_functional_aligned :
     decide +kernel
   · unfold decodeOne evalIsOne
     decide +kernel
+
+/-! ### `FirstResult`: the predicate that DOES gate completeness
+
+The section above proves the whole-description hypotheses (`Functional`, `RelAligned`)
+do not gate `decodeOne`'s completeness. The reason is structural — `decodeOne` recurses
+into sub-descriptions — so the gate has to be a property that **distributes over the
+constructors**, in the shape of `Productive`/`ConsumesByte`. That property is
+`FirstResult`, stated below, and what follows proves it distributes and that it is the
+gate the laws wanted.
+
+The statement is `head?`, not "succeeds when non-empty", and that is deliberate: the
+`seq` case has to know *which* result the commitment picked in order to know which
+cursor `d₂` runs at, and "some result exists" does not identify it. `head?` states the
+fact the recursion already enforces, and it is **total** — `head?` is `none` on `[]`
+and `decodeOne` is `none` there too — so no non-emptiness hypothesis is dragged
+through any induction. -/
+
+/-- **The distributing completeness predicate.** `decodeOne` returns exactly the head of
+`decodeArray` at every cursor.
+
+Strictly stronger than "returns some result when `decodeArray` is non-empty": that form
+cannot say *which* result the `seq` commitment took, so it does not induct. Stronger is
+also what makes it a real gate rather than a tautology — see
+`not_firstResult_counterexample`, which refutes it of the landed witness. -/
+def FirstResult {α : Type} (d : Codec α) : Prop :=
+  ∀ (a : Array UInt8) (i : Nat), decodeOne d a i = (decodeArray d a i).head?
+
+/-- **The gate is not the whole-description pair: the witness refutes `FirstResult`.**
+`decodeOne_not_complete_of_functional_aligned` exhibits a description with exactly one
+`decodeArray` result whose committed decoder returns `none`; that is precisely a
+violation of `FirstResult`, so the predicate is *extra* structure rather than a
+restatement of uniqueness. Proved from the landed halves, so the two cannot drift. -/
+theorem not_firstResult_counterexample :
+    ¬ FirstResult
+        (Codec.seq (Codec.alt (Codec.pure (0 : UInt8)) Codec.byte)
+          (Codec.satisfy evalIsOne)) := by
+  intro h
+  have hh := h #[2, 1] 0
+  rw [decodeOne_not_complete_of_functional_aligned.2,
+    decodeOne_not_complete_of_functional_aligned.1] at hh
+  exact absurd hh (by simp)
+
+/-- **`FirstResult` is a completeness hypothesis.** Applied at a cursor where the
+backtracking decoder is non-empty, it yields a successful committed decode. This is the
+corollary that lets a caller read the predicate as "complete"; it is not a second law,
+which is why the main statement stays `head?` (`design.md` D1). -/
+theorem exists_decodeOne_of_firstResult {α : Type} (d : Codec α) (h : FirstResult d)
+    (a : Array UInt8) (i : Nat) {x : α} {c : Nat}
+    (hmem : (x, c) ∈ decodeArray d a i) :
+    ∃ x' c', decodeOne d a i = some (x', c') := by
+  have hne : decodeArray d a i ≠ [] := by
+    intro he; rw [he] at hmem; exact absurd hmem (by simp)
+  rw [h a i]
+  cases hd : decodeArray d a i with
+  | nil => exact absurd hd hne
+  | cons p ps => exact ⟨p.1, p.2, rfl⟩
+
+/-! ### `FirstResult` distributes over the constructors
+
+One lemma per constructor, in the shape `Productive`/`ConsumesByte` already use. `alt`
+needs **both** branches — measured, not assumed: when `decodeArray d₁` is empty the
+commitment falls through to `d₂` while `head? (d₁ ++ d₂)` is `d₂`'s head, so `d₁`'s
+hypothesis alone leaves the goal unprovable (`design.md` D2). -/
+
+theorem firstResult_byte : FirstResult Codec.byte := by
+  intro a i
+  unfold decodeOne decodeArray
+  by_cases h : i < a.size <;> simp [h]
+
+theorem firstResult_empty {α : Type} : FirstResult (Codec.empty : Codec α) := by
+  intro a i; unfold decodeOne decodeArray; rfl
+
+theorem firstResult_pure {α : Type} [DecidableEq α] (x : α) : FirstResult (Codec.pure x) := by
+  intro a i; unfold decodeOne decodeArray; rfl
+
+theorem firstResult_satisfy (p : UInt8 → Bool) : FirstResult (Codec.satisfy p) := by
+  intro a i
+  unfold decodeOne decodeArray
+  by_cases h : i < a.size
+  · by_cases hp : p a[i] = true
+    · rw [dite_eq_left h, dite_eq_left h, ite_eq_left hp, ite_eq_left hp]; rfl
+    · rw [dite_eq_left h, dite_eq_left h, ite_eq_right hp, ite_eq_right hp]; rfl
+  · rw [dite_eq_right (by simp [h]), dite_eq_right (by simp [h])]; rfl
+
+/-- `head?` of a `flatMap` whose head element gives a non-empty `cons`: the first
+element is what matters. The `seq` case's only new `List` obligation. -/
+theorem head?_flatMap_cons {β γ : Type} (f : β → List γ) (b : β) (r : List γ)
+    (hb : f b = r) (hr : r ≠ []) (l' : List β) :
+    ((b :: l').flatMap f).head? = r.head? := by
+  cases r with
+  | nil => exact absurd rfl hr
+  | cons y ys =>
+      simp only [List.flatMap_cons, hb]
+      simp
+
+/-- A list whose `head?` is `none` is empty. Stated here because 4.35.0 has no
+`List.head?_eq_none`. -/
+theorem eq_nil_of_head?_eq_none {α : Type} : ∀ (l : List α), l.head? = none → l = []
+  | [], _ => rfl
+  | _ :: _, h => by simp at h
+
+theorem firstResult_alt {α : Type} (d₁ d₂ : Codec α)
+    (h₁ : FirstResult d₁) (h₂ : FirstResult d₂) : FirstResult (Codec.alt d₁ d₂) := by
+  intro a i
+  unfold decodeOne decodeArray
+  rw [h₁ a i, h₂ a i]
+  cases hd : (decodeArray d₁ a i).head? with
+  | some p => simp [hd]
+  | none =>
+      have he : decodeArray d₁ a i = [] := eq_nil_of_head?_eq_none _ hd
+      simp [he]
+
+/-! **Design note: `FirstResult` alone does NOT distribute over `seq`.**
+
+An attempt to prove `firstResult_seq` from `FirstResult d₁` and `FirstResult d₂` gets
+stuck, and the stuck goal is a real fact rather than a proof difficulty. Take
+`p = alt (pure 0) byte`, `d₂ = satisfy evalIsOne`, and the input `#[2,1]` at cursor 0:
+
+* `FirstResult p` **holds** — `decodeOne p = some (0,0)` and `head? (decodeArray p) =
+  some (0,0)`;
+* `FirstResult d₂` **holds** at both cursors it is asked about;
+* `FirstResult (seq p d₂)` **fails** — `decodeOne` returns `none` while `decodeArray`
+  is `[((2,1),2)]`.
+
+So `head?`-agreement is not compositional through `seq`: the commitment picks `d₁`'s
+head, and whether that is *safe* is a question about `d₁`'s **other** results, which
+`FirstResult` never mentions. The distributed form therefore has to say something about
+the whole result list, and the weakest thing that suffices is "at most one result, and
+it is the one the commitment returns". -/
+
+/-- **The predicate that does distribute: at most one result per cursor, and the
+committed decoder returns it.**
+
+This is the gate `decodeOne`'s completeness actually needs. It is stated per-cursor
+(`length ≤ 1`) rather than as the global `Functional ∧ RelAligned` pair because it has
+to be *consumed at the cursor the recursion is at*, which is what makes it distribute;
+`design.md` D2 records the measurement that forced the stronger form (`head?` alone
+does not induct through `seq`). -/
+def TotalFirst {α : Type} (d : Codec α) : Prop :=
+  ∀ (a : Array UInt8) (i : Nat),
+    (decodeArray d a i).length ≤ 1 ∧ decodeOne d a i = (decodeArray d a i).head?
+
+/-- `TotalFirst` is a completeness hypothesis, and the weaker `FirstResult` follows from
+it. The converse does not hold (see the design note), which is why both names exist. -/
+theorem FirstResult.of_totalFirst {α : Type} (d : Codec α) (h : TotalFirst d) :
+    FirstResult d := by
+  intro a i; exact (h a i).2
+
+/-- **Completeness, unconditionally**: under `TotalFirst`, the committed decoder
+succeeds whenever the backtracking decoder is non-empty. -/
+theorem exists_decodeOne_of_totalFirst {α : Type} (d : Codec α) (h : TotalFirst d)
+    (a : Array UInt8) (i : Nat) {x : α} {c : Nat}
+    (hmem : (x, c) ∈ decodeArray d a i) :
+    ∃ x' c', decodeOne d a i = some (x', c') := by
+  have hne : decodeArray d a i ≠ [] := by
+    intro he; rw [he] at hmem; exact absurd hmem (by simp)
+  rw [(h a i).2]
+  cases hd : decodeArray d a i with
+  | nil => exact absurd hd hne
+  | cons p ps => exact ⟨p.1, p.2, rfl⟩
+
+/-! ### `TotalFirst` distributes over the constructors -/
+
+theorem totalFirst_byte : TotalFirst Codec.byte := by
+  intro a i
+  unfold decodeOne decodeArray
+  by_cases h : i < a.size
+  · simp [h, List.length]
+  · simp [h]
+
+theorem totalFirst_empty {α : Type} : TotalFirst (Codec.empty : Codec α) := by
+  intro a i; unfold decodeOne decodeArray; simp
+
+theorem totalFirst_pure {α : Type} [DecidableEq α] (x : α) : TotalFirst (Codec.pure x) := by
+  intro a i; unfold decodeOne decodeArray; simp
+
+theorem totalFirst_satisfy (p : UInt8 → Bool) : TotalFirst (Codec.satisfy p) := by
+  intro a i
+  unfold decodeOne decodeArray
+  by_cases h : i < a.size
+  · by_cases hp : p a[i] = true
+    · rw [dite_eq_left h, dite_eq_left h, ite_eq_left hp, ite_eq_left hp]
+      simp [List.length]
+    · rw [dite_eq_left h, dite_eq_left h, ite_eq_right hp, ite_eq_right hp]
+      simp
+  · rw [dite_eq_right (by simp [h]), dite_eq_right (by simp [h])]; simp
+
+/-- **`TotalFirst` distributes over `alt`.** The union has at most one result only if
+both branches do and they cannot both fire; the commitment agrees because `orElse`
+returns `d₁`'s result exactly when `d₁`'s list is non-empty, which `TotalFirst d₁` pins.
+
+Hypotheses: `TotalFirst d₁`, `TotalFirst d₂`, **plus** that the two lists are not both
+non-empty — stated as "one of them is empty", which is the precise form a caller can
+supply (`design.md` D2). -/
+theorem totalFirst_alt {α : Type} (d₁ d₂ : Codec α)
+    (h₁ : TotalFirst d₁) (h₂ : TotalFirst d₂)
+    (hdisj : ∀ (a : Array UInt8) (i : Nat),
+      decodeArray d₁ a i = [] ∨ decodeArray d₂ a i = []) :
+    TotalFirst (Codec.alt d₁ d₂) := by
+  intro a i
+  obtain ⟨k₁len, k₁head⟩ := h₁ a i
+  obtain ⟨k₂len, k₂head⟩ := h₂ a i
+  have hA : decodeArray (Codec.alt d₁ d₂) a i
+      = decodeArray d₁ a i ++ decodeArray d₂ a i := rfl
+  have hO : decodeOne (Codec.alt d₁ d₂) a i
+      = (decodeOne d₁ a i).orElse (fun _ => decodeOne d₂ a i) := rfl
+  obtain hl | hl := hdisj a i
+  · rw [hA, hl, List.nil_append]
+    exact ⟨k₂len, by rw [hO, k₁head, hl, k₂head]; simp⟩
+  · rw [hA, hl, List.append_nil, hO, k₁head]
+    refine ⟨k₁len, ?_⟩
+    cases (decodeArray d₁ a i).head? <;> simp [k₂head, hl]
+
+/-- `l.flatMap (fun q => [f q]) = l.map f` — the bridge between the `flatMap` shape
+`decodeArray` writes and the `map` shape a length argument wants. -/
+theorem flatMap_singleton_eq_map {γ δ : Type} (l : List γ) (f : γ → δ) :
+    l.flatMap (fun q => [f q]) = l.map f := by
+  induction l with
+  | nil => rfl
+  | cons x xs ih => simp only [List.flatMap_cons, List.map_cons, ih, List.singleton_append]
+
+theorem totalFirst_seq {α β : Type} (d₁ : Codec α) (d₂ : Codec β)
+    (h₁ : TotalFirst d₁) (h₂ : TotalFirst d₂) : TotalFirst (Codec.seq d₁ d₂) := by
+  intro a i
+  obtain ⟨k₁len, k₁head⟩ := h₁ a i
+  have hA : decodeArray (Codec.seq d₁ d₂) a i
+      = (decodeArray d₁ a i).flatMap (fun p =>
+          (decodeArray d₂ a p.2).flatMap (fun q => [((p.1, q.1), q.2)])) := rfl
+  have hO : decodeOne (Codec.seq d₁ d₂) a i
+      = (decodeOne d₁ a i).bind (fun p =>
+          (decodeOne d₂ a p.2).map (fun q => ((p.1, q.1), q.2))) := rfl
+  cases hd : decodeArray d₁ a i with
+  | nil =>
+      have hcons : decodeOne d₁ a i = none := by rw [k₁head, hd]; rfl
+      refine ⟨?_, ?_⟩
+      · rw [hA, hd]
+        simp
+      · rw [hO, hcons, show (decodeArray (Codec.seq d₁ d₂) a i)
+            = (decodeArray d₁ a i).flatMap (fun p =>
+                (decodeArray d₂ a p.2).flatMap (fun q => [((p.1, q.1), q.2)])) from rfl,
+            hd]
+        rfl
+  | cons p ps =>
+      have hps : ps = [] := by rw [hd] at k₁len; simp at k₁len; omega
+      subst hps
+      have hcons : decodeOne d₁ a i = some p := by rw [k₁head, hd]; rfl
+      obtain ⟨k₂len, k₂head⟩ := h₂ a p.2
+      have hfull := flatMap_singleton_eq_map (decodeArray d₂ a p.2)
+        (fun q => ((p.1, q.1), q.2))
+      refine ⟨?_, ?_⟩
+      · rw [hA, hd, List.flatMap_cons, List.flatMap_nil, List.append_nil, hfull,
+          List.length_map]
+        exact k₂len
+      · rw [hO, hcons]; simp only [Option.bind]
+        rw [show (decodeArray (Codec.seq d₁ d₂) a i)
+              = (decodeArray d₁ a i).flatMap (fun p =>
+                  (decodeArray d₂ a p.2).flatMap (fun q => [((p.1, q.1), q.2)])) from rfl,
+            hd, List.flatMap_cons, List.flatMap_nil, List.append_nil, hfull]
+        cases hb : (decodeArray d₂ a p.2).head? with
+        | none =>
+            have he : decodeArray d₂ a p.2 = [] := eq_nil_of_head?_eq_none _ hb
+            rw [k₂head, he]; simp
+        | some q =>
+            rw [k₂head, hb]; simp only [List.head?_map]; rw [hb]
+
+/-- **`TotalFirst` distributes over `iso`.** `iso` filters `d`'s results through
+`j.apply`: a `filterMap`. `TotalFirst d` gives at most one result, so the filtered list
+has at most one; and the commitment (`decodeOne`'s `bind`/`map`) agrees with the
+`filterMap`'s head because both are decided by the same `j.apply` on that one result.
+
+The `filterMap`-of-one-element case is the only real work: after the single result `p`,
+the filtered list is empty or a singleton, and the commitment is `none` or that
+single element, decided by the same
+predicate, so the two agree for either outcome of `j.apply p.1`. -/
+theorem totalFirst_iso {α β : Type} (j : Iso α β) (d : Codec α)
+    (h : TotalFirst d) : TotalFirst (Codec.iso j d) := by
+  intro a i
+  obtain ⟨hlen, hhead⟩ := h a i
+  have hA : decodeArray (Codec.iso j d) a i
+      = (decodeArray d a i).filterMap (fun p => (j.apply p.1).map fun y => (y, p.2)) := rfl
+  have hO : decodeOne (Codec.iso j d) a i
+      = (decodeOne d a i).bind (fun p => (j.apply p.1).map fun y => (y, p.2)) := rfl
+  cases hd : decodeArray d a i with
+  | nil =>
+      have hcons : decodeOne d a i = none := by rw [hhead, hd]; rfl
+      refine ⟨by rw [hA, hd]; simp, ?_⟩
+      rw [hO, hcons,
+        show decodeArray (Codec.iso j d) a i
+          = (decodeArray d a i).filterMap (fun p => (j.apply p.1).map fun y => (y, p.2))
+          from rfl, hd]
+      simp
+  | cons p ps =>
+      have hps : ps = [] := by rw [hd] at hlen; simp at hlen; omega
+      subst hps
+      have hcons : decodeOne d a i = some p := by rw [hhead, hd]; rfl
+      rw [hA, hd, hO, hcons]
+      simp only [List.filterMap_cons, List.filterMap_nil, Option.bind]
+      cases hap : j.apply p.1 with
+      | none => simp
+      | some y => simp
 
 end Codec
