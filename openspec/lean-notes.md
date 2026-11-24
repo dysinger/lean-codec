@@ -1136,9 +1136,25 @@ Quot.sound]`-only), so write the reference over bytes (e.g. an ASCII-decimal sca
   result's pair. So the "committed result = first backtracking result" identity holds only for the
   `alt` node, not `seq`; the honest uncontradictable facts are (a) **soundness** — every committed
   result is a member of the backtracking list (provable by induction, `[propext, Quot.sound]`), and
-  (b) the **gated** completeness — pair-level uniqueness (value+count) makes the committed decoder
-  equal to the (unique) backtracking result. Do not assert the naive `head?`-equality; it is false,
-  and the gate that makes the fast path sound is "backtracking result is unique", not "commit = first".
+  (b) the **gated** completeness.
+
+  > **CORRECTION 2026-11-24 — (b) as originally written named the wrong gate.** This entry said
+  > pair-level uniqueness (value+count, i.e. `Functional ∧ RelAligned` / `decodeArray_unique`) makes
+  > the committed decoder equal to the unique backtracking result. **It does not**, and the claim was
+  > disproved rather than merely doubted: `seq (alt (pure 0) byte) (satisfy evalIsOne)` on `#[2,1]`
+  > has **exactly one** `decodeArray` result yet `decodeOne` returns `none`
+  > (`decodeOne_not_complete_of_functional_aligned`, `[Quot.sound]`-only). Uniqueness is about the
+  > composite's _result set_; `decodeOne` commits inside the _sub-descriptions_, and here the
+  > ambiguity that kills the commitment lives in `alt (pure 0) byte` (`Functional` is false of it)
+  > while `d₂` erases it after the fact. A hypothesis on the whole description cannot see that.
+  > The gate that **does** work is `TotalFirst d := ∀ a i, (decodeArray d a i).length ≤ 1 ∧
+decodeOne d a i = (decodeArray d a i).head?` — it distributes over every constructor
+  > (`totalFirst_byte/_empty/_pure/_satisfy/_alt/_seq/_iso`), which the naive `head?`-equality does
+  > **not** (that one is satisfied by both sub-descriptions and fails their `seq`, so it is kept as
+  > the weaker `FirstResult` with `FirstResult.of_totalFirst` and a counterexample for the converse).
+  > `totalFirst_alt` additionally needs "the two branch lists are never both non-empty". Completeness
+  > remains **false unconditionally** — `TotalFirst` is a hypothesis a caller supplies, not a
+  > theorem about every `Codec`.
 
 - 2026-10-17 — **The boxing of a scalar-payload `Option` (`Option USize`/`Option UInt64`) in
   hand-written `@[extern]` C is a _constructor with a scalar field_, not a small-int box — and

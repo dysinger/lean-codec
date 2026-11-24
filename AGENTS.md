@@ -2,7 +2,47 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: run `openspec list --json` — **no open change as of 2026-11-20**
+> ## START HERE: run `openspec list --json` — **no open change as of 2026-11-24**
+>
+> **`codec-decodeone-completeness` landed and ARCHIVED 2026-11-24** as
+> `openspec/changes/archive/2026-11-24-codec-decodeone-completeness/` (18/18). It closed
+> the last open _proof_ obligation in this repo, and it did so by discovering the
+> predicate the plan proposed was the wrong one.
+>
+> **What it landed:** `Codec.TotalFirst` — "at most one `decodeArray` result per cursor
+> **and** `decodeOne` returns it" — proved to distribute over all seven constructors
+> (`totalFirst_byte/_empty/_pure/_satisfy/_alt/_seq/_iso`), plus
+> `exists_decodeOne_of_totalFirst` (completeness given the gate) and
+> `FirstResult.of_totalFirst`. The spec gained one requirement (4 scenarios), `+1 / ~0 /
+-0`, synced before archiving.
+>
+> **Gate: `codec` `447 = 365 + 82` at 15 jobs; defs `143 = 118 + 25`.**
+>
+> ### What `codec-decodeone-completeness` decided — history now, not a live instruction
+>
+> **D1 — the first predicate was wrong, and the stuck proof is what said so.** The plan
+> proposed `FirstResult d := decodeOne d a i = (decodeArray d a i).head?`. It does **not**
+> distribute over `seq`: `alt (pure 0) byte` and `satisfy evalIsOne` each satisfy it, and
+> their `seq` does not (that composite _is_ the landed counterexample). The reason is
+> reusable — `head?`-agreement never mentions `d₁`'s _other_ results, and those decide
+> whether the `seq` commitment is safe. **When a distribution proof gets stuck, read the
+> stuck goal before blaming the tactics: it may be telling you the predicate is too weak.**
+>
+> **D2 — `decodeOne`'s completeness is still FALSE unconditionally, and that stays
+> recorded.** `decodeOne_not_complete_of_functional_aligned` is the refutation, and
+> `not_firstResult_counterexample` pins `FirstResult` as insufficient via it. Do not read
+> `TotalFirst` as "completeness is solved": it is a _hypothesis a caller supplies_.
+>
+> **D3 — the whole-description pair does not gate completeness.** `Functional ∧
+RelAligned` closes _uniqueness_ (`decodeArray_unique`) and provably does not close
+> completeness, because `decodeOne` commits inside sub-descriptions. Do not re-derive
+> this; the counterexample is two `decide` lemmas.
+>
+> **Reasoning and the two corrections the plan needed** (the split predicate, and
+> `totalFirst_alt`'s disjointness hypothesis) are in the archived `tasks.md` §Landed and
+> the module header — not restated here.
+>
+> ---
 >
 > **`basen-varint-performance` landed and ARCHIVED 2026-11-20** as
 > `openspec/changes/archive/2026-11-20-basen-varint-performance/` (22/22). It is the
@@ -696,13 +736,18 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 | Question                       | Authoritative file                                                               |
 | ------------------------------ | -------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **none open as of 2026-11-20**          |
+| **What is the task right now** | whatever `openspec list --json` reports; **none open as of 2026-11-24**          |
 | Open changes + task counts     | `nix develop --command openspec list --json`                                     |
 | Are the spec deltas sound      | `nix develop --command openspec validate --all`                                  |
 | Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`) |
 | Lessons (not direction)        | `openspec/lean-notes.md`                                                         |
 
-**No change is open as of 2026-11-20; everything below is archived history.**
+**No change is open as of 2026-11-24; everything below is archived history.**
+`codec-decodeone-completeness` **archived 2026-11-24** (18/18) as
+`openspec/changes/archive/2026-11-24-codec-decodeone-completeness/`, `+1 / ~0 / -0` at
+sync (one ADDED `codec` requirement, four scenarios, nothing dropped). It closed
+`decodeOne`'s last open proof obligation with `TotalFirst`, having first discovered the
+predicate the plan proposed does not distribute — see the START HERE block's D1.
 `basen-varint-performance` **archived 2026-11-20** (22/22) as
 `openspec/changes/archive/2026-11-20-basen-varint-performance/`. It gave
 `basen-varint-radix`'s deferred §11.4–11.6 a live home and closed all three: the single
