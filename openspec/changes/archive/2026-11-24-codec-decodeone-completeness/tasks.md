@@ -85,13 +85,13 @@ grep -c 'FirstResult' Codec/DecodeOne.lean      -> 0
       hypothesis from `alt`) and confirm the build fails **naming it**, then restore.
       A new gate that has not been mutated is not a gate.
 - [x] 4.5 Full check set green: `lake build`; `checks.{formatting,gate-lines,values,
-    reviews,weaknesses,openspec,mirror}`; `openspec validate --all`.
+  reviews,weaknesses,openspec,mirror}`; `openspec validate --all`.
 
 ---
 
 ## Landed — 2026-11-21
 
-All 15 tasks complete. Gate: **`447 = 365 + 82`** theorems, defs `143 = 118 + 25`.
+All 18 tasks complete (`openspec list --json` agrees). Gate: **`447 = 365 + 82`** theorems, defs `143 = 118 + 25`.
 
 **Two corrections to this plan, both found by the compiler, both recorded in the module:**
 
