@@ -129,7 +129,7 @@ The measured table (radix 10, from the built library — **re-run it, do not cop
       Verify: a scenario-by-scenario count recorded here, showing no live scenario dropped.
 - [ ] 5.2 Run the full recipe in both repos. Verify: `../lean-basen` `lake build` green with
       its gate lines; this repo `openspec validate --all` (12/12); `nix build
-  '.#checks.aarch64-darwin.formatting'` green.
+'.#checks.aarch64-darwin.formatting'` green.
 - [ ] 5.3 Record any `codec` finding found while doing §3–§4 under §Findings below,
       **without acting on it**. Verify: the section exists and names them or says none.
 
@@ -245,4 +245,57 @@ import cycle exists).
 
 ## §Findings
 
-_(empty — append here, do not act on it)_
+_(append here, do not act on it)_
+
+### 2026-11-24 — §4.2's `isCanonical` expectation contradicts D3's own definition
+
+**This is a STOP: reported, not worked around.** §4.1's six rows all agree with the
+table (measured with `String.toList`, `../lean-basen/scratch/es-4.1-rerun.lean`). §4.2's
+definitions are in and measure as intended **for `isDigitsOnly`**. But two of its five
+stated expectations for `isCanonical` are false of D3's own definition:
+
+| what §4.2 / D3 states                                         | measured                                        |
+| ------------------------------------------------------------- | ----------------------------------------------- |
+| `isCanonical b ds := trimFor b ds = some ds`                  | implemented as stated                           |
+| `isCanonical 10 "007" = true` (§4.2)                          | **`false`** — `trimFor 10 "007" = some [55]`    |
+| `isCanonical 10 " 7" = true` (§4.2)                           | **`false`** — `trimFor 10 " 7" = some [55]`     |
+| D3 point 2: "`\"007\"` **IS** canonical under `trimFor`"      | false of the definition D3 gives two lines down |
+| `isDigitsOnly 10 "007" = false`, `" 7" = false`, `"7" = true` | **true, true, true** — all three agree          |
+
+**The measurement** (`../lean-basen/scratch/es-4.2-contradiction.lean`):
+
+```
+#eval trimFor 10 (bs "007")                          -- some [55]
+#eval (trimFor 10 (bs "007") == some (bs "007"))      -- false
+example : trimFor 10 [0x30, 0x30, 0x37] = some [0x37] := by decide
+example : (trimFor 10 [0x30, 0x30, 0x37] = some [0x30, 0x30, 0x37]) = false := by decide
+```
+
+So `isCanonical b ds := trimFor b ds = some ds` makes `"007"` **non**-canonical, which
+is what the name means and what §4.4's `numeralText` needs — but it is not what D3's
+point 2 and §4.2's two expectations say.
+
+**Why this is not a case for "the code is wrong".** Every downstream claim is still
+true and already proved in the working tree (`[propext, Quot.sound]`-only, all nine):
+`isDigitsOnly → isCanonical`, `isDigitsOnly_iff`, `isCanonical_iff`,
+`trimFor_isCanonical`, `numeralText_spec` (the `some`-form D3 makes the contract),
+and the four literal witnesses (`"007"`/`" 7"`/`"7"`/`""`). The only casualty is
+D3's parenthetical and §4.2's two expected values, and the four literal witnesses I
+wrote carry `isCanonical 10 "007" = false` rather than the task's `true`.
+
+**The fork, and what a decision is between.**
+
+1. **Keep D3's definition and fix the two sentences.** `isCanonical` is the quotient's
+   image, so `"007"` and `" 7"` are _not_ canonical (they _reach_ the canonical form
+   `[55]`); `isDigitsOnly` differs from it on blanks only. This is the reading the
+   rest of D3 uses, the one `numeralText` needs, and the one that makes
+   `isDigitsOnly → isCanonical` informative.
+2. **Change the definition to `(trimFor b ds).isSome`** — D3's point 2 then holds, and
+   `isCanonical` becomes a synonym for the existing `isNumeral`. But then
+   `isDigitsOnly → isCanonical` is nearly vacuous, and the name "canonical" would
+   mean "accepted" — the conflation D3's "two predicates, because one name cannot
+   mean two things" section exists to prevent.
+
+**I have not chosen.** §4.2–§4.4's code sits uncommitted in `../lean-basen`'
+`BaseN/RadixCodec.lean` (option 1's shape), nothing is committed, and no gate constant
+has moved. §3 is committed and landed in both repos.
