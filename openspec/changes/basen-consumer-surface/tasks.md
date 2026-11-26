@@ -1,18 +1,65 @@
 # Tasks
 
-> ## ⚠️ NEXT SESSION STARTS HERE
+> ## ✅ ALL 16 TASKS DONE — this change is COMPLETE and awaits archive
 >
-> **Read `design.md` D2 and D3 before touching code. Both were REVISED on 2026-11-24 by
-> measurement, and the earlier versions are FALSE.** If a task text below ever disagrees
-> with D2/D3, **D2/D3 wins** — they carry the measurements.
+> **`openspec list --json` reports `status: "complete"`, 16/16.** §1–§2, §3 and §4 are
+> landed in `../lean-basen`; §5 is verified. **There is no next task in this change.**
 >
-> **§1 and §2 are DONE and committed** (see §Landed). **Your first task is §3.1.**
+> **The next action is the Workflow follow-up at the bottom of this file**, in this order:
 >
-> **The single most likely way this session goes wrong:** re-deriving a shape that has
-> already been measured. `scratch/es-3.1-runthen-tail-rfl.lean` in `../lean-basen` already
-> contains the exact `RunThenTail` definition and both `rfl` proofs. **Copy it; do not
-> redesign it.** The same applies to D3's contract, whose six-row measurement table is in
-> `design.md` and must not be re-guessed.
+> 1. **Sync the `basen` spec delta** into `openspec/specs/basen/spec.md`. Before doing it,
+>    re-check the archive hazard: three requirements are MODIFIED (each replaces the live
+>    requirement wholesale) and one is ADDED. **Re-run the scenario diff** — §5.1's script
+>    is in §"§5.1 — scenario conformance, counted" below and returned **0 live scenarios
+>    dropped across all three MODIFIED requirements** at landing. If the live spec has
+>    moved since, re-count; do not assume.
+> 2. **Archive** with the archive skill, then re-run `openspec validate --all` (12/12 at
+>    landing).
+> 3. **Then** the next change is an owner decision — see `AGENTS.md`'s "After this change"
+>    section. Do not start `lean-ip`/`lean-text` before this archives.
+>
+> ### What landed, so you do not re-derive it
+>
+> |               |                                                                                                                                  |
+> | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+> | **gate**      | `basen` **`764 = 704 + 60`** theorems, **`187 = 169 + 18`** defs, 31 jobs; footprints `568 + 87 + 49 = 704`; `#print` blocks 711 |
+> | **§1–§2**     | `../lean-basen` `2790651`, `032d019`; review fixes `7505989`, `17f35de`                                                          |
+> | **§3**        | `../lean-basen` `0343787`, `029a077`, `26fe006`, `bdea948`                                                                       |
+> | **§4**        | `../lean-basen` `d1fd3dd`, `db8bf7a`                                                                                             |
+> | **this repo** | `35a24b3`, `e71665c`, `f809632`, `c5c8e84`                                                                                       |
+> | **`codec`**   | **untouched** — `lake build` still 15 jobs, `git diff HEAD -- Codec/` empty                                                      |
+>
+> ### The one thing that wasted time in §4, and how not to repeat it
+>
+> **I stopped twice to ask a question the repo already answered.** `design.md` D3 said
+> `isCanonical b ds := trimFor b ds = some ds` _and_ that `"007"` — which `trimFor`
+> collapses to `"7"` — was canonical. Those conflict; the code was written to the
+> definition. **`README.md`'s `[S7]` and the live spec's "Three spellings are one value"
+> scenario both settle it**: a canonical representative is a **fixed point**, so `"007"`
+> and `" 7"` are _variations that reach_ it, not it. The definition and both documents
+> agreed; only D3's parenthetical and §4.2's two expected values were wrong. **Fix the
+> sentence, not the definition** — and grep the project's own documents before asking.
+>
+> ### Two plan defects this session corrected, both by measurement
+>
+> 1. **§4.2's expected values.** `isCanonical 10 "007"` and `isCanonical 10 " 7"` are
+>    **`false`**, not `true` (measured; see the §Findings entry, now RESOLVED).
+> 2. **The `Run` enumeration is two lists, not one of seven.** §3.5 shipped 5 + 2 plus a
+>    cross-list law; the delta's scenario still said "exactly seven members" and was
+>    rewritten in §5.1.
+>
+> ### What still must not be re-decided (all measured, all recorded)
+>
+> - **D2:** the padded pair gets `RunThenTail`, **not** a `Run` — `Run.decodeFull`'s
+>   codomain over `List UInt8` is `Option (List (List UInt8))`. Fields **flattened**; a
+>   nested `Run` does not reduce.
+> - **D3:** the contract is the **`some`-form** over two named predicates; the original
+>   biconditional is false on `"007"`.
+> - **`Perm` leaks `Classical.choice`** under `decide`; the cross-list law is an equality
+>   for that reason.
+> - **Derive byte vectors with `String.toList`**, never by hand.
+>
+> Every number above came from a command run in this session.
 
 Two repositories. **Code** lands in `../lean-basen`; **this change and the spec delta** live
 in `lean-codec`. Each part is a self-contained set of commits in both repos — do not end a
@@ -133,11 +180,16 @@ The measured table (radix 10, from the built library — **re-run it, do not cop
 - [x] 5.3 Record any `codec` finding found while doing §3–§4 under §Findings below,
       **without acting on it**. Verify: the section exists and names them or says none.
 
-## Workflow follow-up
+## Workflow follow-up — **this is the next action**
 
-- Sync the `basen` spec delta into `openspec/specs/basen/spec.md`; verify the scenario diff
-  shows nothing dropped.
-- Archive the change; re-run `openspec validate --all`.
+See the top banner for the ordered steps and the measured numbers. In short:
+
+- Sync the `basen` spec delta into `openspec/specs/basen/spec.md`; **re-run the scenario diff**
+  (script in §5.1 below) and verify nothing dropped. Three MODIFIED requirements replace
+  their live block wholesale — the archive hazard — so this is a re-count, not an assumption.
+- Archive the change (`/opsx-archive`); re-run `openspec validate --all` (12/12 at landing).
+- **Then** the next change is an owner decision. `AGENTS.md`'s "After this change" names the
+  candidates (`lean-ip`, `lean-text`, a varint layer) and the reason not to start them early.
 
 ---
 
