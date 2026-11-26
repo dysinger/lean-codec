@@ -55,7 +55,7 @@ Guidance for AI coding agents working in this repository.
 > `String.toList`.** `[32,53,55]` is `" 57"`, not `" 7"` (`[32,55]`). The failure mode this
 > repo records is not a false theorem — it is a true theorem beside a false sentence.
 >
-> ### What `$3`/`$4` established, stated once so it is not re-derived
+> ### What §3/§4 established, stated once so it is not re-derived
 >
 > - **`RunThenTail.encode` is the block layer**, as `Run.encode` is; there is no `rel`
 >   counterpart and none is claimed (recorded in `tasks.md` §Landed).
