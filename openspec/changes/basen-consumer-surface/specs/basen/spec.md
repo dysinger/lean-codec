@@ -119,9 +119,14 @@ defined by this package's own spec (bit/quartet digit math, and decimal digit
 math respectively).
 
 The seven SHALL be enumerable from **one source**, so that a base without its
-`Run` value is a build failure rather than a shorter list. The enumeration is a
-`List` of the seven `Run` values plus an asserted length and asserted membership,
-in the form `RadixTie.radixInstances` already uses for the seven radix witnesses.
+whole-input value is a build failure rather than a shorter list. Because the package
+carries **two** run shapes (`Run` for the five fixed-width bases, `RunThenTail` for the
+padded pair — see the requirement above), the enumeration is **two** `List`s, each with
+an asserted length and asserted membership in the form `RadixTie.radixInstances` already
+uses for the seven radix witnesses, **plus a cross-list assertion** that the two name
+lists are disjoint and together name exactly the seven bases. A single list over both
+shapes is not used: a sum type would let a `Run` value occupy a `RunThenTail` slot or
+vice versa, and neither membership law would see it.
 
 #### Scenario: All seven bases are present
 
@@ -135,13 +140,16 @@ in the form `RadixTie.radixInstances` already uses for the seven radix witnesses
 - **THEN** the output uses the RFC 4648 alphabet (base16 `0-9A-F`; base32
   `A-Z2-7`; base64 `A-Za-z0-9+/`) with the RFC's padding rules.
 
-#### Scenario: The `Run` enumeration cannot silently shrink
+#### Scenario: The run-value enumeration cannot silently shrink
 
-- **WHEN** the package's list of `Run` values is read
-- **THEN** it has exactly seven members, one per base, and its membership is
-  asserted by name — so deleting a `Run` value, or adding a base without one,
-  fails the build instead of producing a shorter list. The assertion is the same
-  shape the seven radix witnesses already carry.
+- **WHEN** the package's run-value enumerations are read
+- **THEN** the five fixed-width bases are named in one asserted list (length 5,
+  membership by name and by value) and the padded pair in a second (length 2, likewise),
+  and a **cross-list** assertion shows the two name lists are disjoint and together are
+  exactly the seven bases. So deleting an entry from either list, adding a base without
+  one, or listing a base in both fails the build instead of producing a shorter or a
+  double-counted enumeration. The assertion is the same shape the seven radix witnesses
+  already carry, plus the one cross-list law the two-list split needs.
 
 ### Requirement: A number is its canonical numeral modulo information-free variation
 
@@ -174,10 +182,13 @@ radix's own single zero digit rather than by the empty sequence or by a padded f
 whose input is a **strict** numeral — one where a leading zero is not information-free
 variation but a distinct, forbidden spelling (RFC 3986 forbids a leading zero in an IPv4
 octet) — SHALL have an entry point that rejects the non-canonical spelling rather than
-absorbing it. The object's contract is a biconditional: it yields the same number as the lax
-fold exactly when the input is already the canonical form, and `none` otherwise. The lax fold
-and the quotient law are unchanged; the strict reader is added beside them, because folding
-the two into one operation would make the lax path reject input it must accept.
+absorbing it. The object's contract is a biconditional **stated over an explicit `some`**: it
+yields `some n` exactly when the input is a strict numeral — already the canonical form and
+spelled from the alphabet only — **and** the lax fold yields `n`; and `none` otherwise. An
+`isSome`-shaped statement does not satisfy this, because both sides being `none` would
+satisfy it without saying which number is produced. The lax fold and the quotient law are
+unchanged; the strict reader is added beside them, because folding the two into one
+operation would make the lax path reject input it must accept.
 
 #### Scenario: Three spellings are one value
 
@@ -211,13 +222,19 @@ the two into one operation would make the lax path reject input it must accept.
 #### Scenario: The strict reader and the quotient are two different predicates
 
 - **WHEN** the strict reader is applied to `"7"`, `"007"` and `" 7"` at radix 10
-- **THEN** it returns `some 7` only for `"7"`; `"007"` is rejected because the quotient
-  collapses it to `"7"` (leading zeros are information-free variation), and `" 7"` is
-  rejected because its spelling contains a blank even though the quotient also collapses
-  it. The quotient's normaliser accepts both `"007"` and `" 7"`; the strict reader accepts
-  neither. The difference is a proved equivalence between the two predicates, not a
-  comment, and the reader's contract is stated over an explicit `some`: it yields `some n`
-  exactly when the normaliser accepts the input **and** the lax fold yields `n`.
+- **THEN** it returns `some 7` only for `"7"`. `"007"` is rejected because the quotient
+  **collapses** it to `"7"` — leading zeros are information-free variation, so `"007"`
+  reaches the canonical form rather than being it — and `" 7"` is rejected because its
+  spelling contains a blank. The normaliser `trimFor` accepts both `"007"` and `" 7"`
+  (it maps each to `some "7"`); the strict reader accepts neither.
+
+  The relation between the two predicates SHALL be a **proved one-directional
+  implication** (`isDigitsOnly → isCanonical`), **not an equivalence** — a converse would
+  be false, because the predicates answer different questions: `isCanonical` asks "is
+  this the quotient's representative?", `isDigitsOnly` asks "is it the representative,
+  spelled from the alphabet only?". Neither is stricter than the other. The reader's
+  contract SHALL be stated over an explicit `some`: it yields `some n` exactly when
+  `isDigitsOnly` holds **and** the lax fold yields `n`.
 
 ## ADDED Requirements
 
