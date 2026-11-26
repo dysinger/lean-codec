@@ -96,7 +96,7 @@ The measured table (radix 10, from the built library — **re-run it, do not cop
 > worker and the owner mistyped one: `[32,53,55]` is `" 57"`, not `" 7"` (which is
 > `[32,55]`). That mistake made a correct README look wrong for half a session.
 
-- [ ] 4.1 Re-measure the six rows above with a probe in `../lean-basen/scratch/` using
+- [x] 4.1 Re-measure the six rows above with a probe in `../lean-basen/scratch/` using
       `String.toList`, and confirm each against the table. Verify: all six agree, or you
       have found a defect — in which case **STOP AND REPORT** with the disagreement.
 - [ ] 4.2 Add `isCanonical b ds := (trimFor b ds).isSome`-free form
@@ -140,6 +140,26 @@ The measured table (radix 10, from the built library — **re-run it, do not cop
 - Archive the change; re-run `openspec validate --all`.
 
 ---
+
+### §4.1 measured, and it agrees with the table
+
+Re-run this session at `../lean-basen/scratch/es-4.1-rerun.lean` (every byte vector from
+`String.toList`, printed alongside): `"7"` → `[55]`, `"007"` → `[48,48,55]`, `" 7"` →
+`[32,55]`, `"  7"` → `[32,32,55]`, `""` → `[]`, `"0"` → `[48]`. All six `(trimFor 10, toNat
+10)` pairs agree with the table in §4 above, so there is no defect to report — and
+**the first item of the §Findings entry below was found by the same probe family.**
+
+### §4.2–§4.4 — STOPPED, see §Findings (2026-11-24)
+
+§4.2's `isCanonical` and `isDigitsOnly` are written and build (`../lean-basen`
+`BaseN/RadixCodec.lean`, **uncommitted**), as are §4.3's implication and §4.4's
+`numeralText` and its `some`-form contract — all nine laws
+`[propext, Quot.sound]`-only. §4.3 is therefore done as specified, and §4.4's evals
+match (`numeralText 10 "007"`/`" 7"`/`""` are `none`, `"7"` is `some 7`).
+
+**What stopped is two of §4.2's stated expectations**, which are false of D3's own
+definition of `isCanonical`. The analysis and the two options are in §Findings below.
+Nothing is committed and no gate constant has moved.
 
 ## §Landed
 
