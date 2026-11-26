@@ -41,33 +41,33 @@ _(Both landed at `../lean-basen` `2790651`, `032d019`, plus review fixes `750598
 `Run (List UInt8)` has `decodeFull : Option (List (List UInt8))`, a list of blocks, while
 every base's committed decoder returns `Option (List UInt8)`. Do not re-open this.
 
-- [ ] 3.1 Copy `../lean-basen/scratch/es-3.1-runthen-tail-rfl.lean`'s `RunThenTail`
+- [x] 3.1 Copy `../lean-basen/scratch/es-3.1-runthen-tail-rfl.lean`'s `RunThenTail`
       structure and its `decodeFull`/`encode` into `BaseN/Common.lean` (beside `Run`).
       **Keep `elem`/`step`/`tail`/`htail`/`arity` FLATTENED** — a nested `blocks : Run α`
       field was tried and does not reduce under `rfl`. Verify: the file's own two
       `example`s still close by `rfl` in a scratch probe importing `BaseN`. **Do NOT edit
       `Run` itself.**
-- [ ] 3.2 Add `b32ThenTail` and `b64ThenTail` to `BaseN/Base32.lean` / `Base64.lean`,
+- [x] 3.2 Add `b32ThenTail` and `b64ThenTail` to `BaseN/Base32.lean` / `Base64.lean`,
       transcribed from the same probe. Verify: `#check` resolves; `lake build` green.
-- [ ] 3.3 Prove the equality to the committed decoders —
+- [x] 3.3 Prove the equality to the committed decoders —
       `RunThenTail.decodeFull b64ThenTail s = decodeFullB64 s` and the b32 twin. The
       probe proves both by **`rfl`**; **report the proof's size in the commit message**.
       Verify: `#print axioms` is `[propext, Quot.sound]`-only; flipping the `arity` bound
       from `1` to `2` breaks the proof.
-- [ ] 3.4 Pin every new declaration from 3.1–3.3 and re-derive the gate constants and the
+- [x] 3.4 Pin every new declaration from 3.1–3.3 and re-derive the gate constants and the
       universe table. Verify: `lake build` green with no `header numbers` failure; mutate
       one `gatedNames` entry and confirm the build fails naming it.
-- [ ] 3.5 Add the **second** asserted list for the padded pair to
+- [x] 3.5 Add the **second** asserted list for the padded pair to
       `BaseN/RunInstances.lean` — `runThenTailInstances` + `_names` + `_length` (`= 2`) +
       `_members`, mirroring the five-list's three laws (design D4) — **plus a cross-list
       law** asserting the two lists' names are disjoint and together name exactly the
       seven bases. Verify: delete the b32 entry → build fails; change `_length` to 3 →
       build fails; remove `"b64"` from the cross-list's expected set → build fails.
-- [ ] 3.6 Record the decided shape and the reason in `BaseN.lean`'s docstring, replacing
+- [x] 3.6 Record the decided shape and the reason in `BaseN.lean`'s docstring, replacing
       the current "they keep their own `decodeFullB32`/`B64` entries" paragraph. Verify:
       the new text states the _codomain_ reason (`Option (List (List UInt8))` vs
       `Option (List UInt8)`) — not "different shape", which `#check` refutes.
-- [ ] 3.7 Record in `CHANGELOG.md`: what landed, the gate lines quoted from the build, the
+- [x] 3.7 Record in `CHANGELOG.md`: what landed, the gate lines quoted from the build, the
       proof sizes, and that shape (b) was falsified. Verify: every number is one you ran.
 
 **Stop point.** Green gate, seven bases each with a named whole-input entry, in two
@@ -129,7 +129,7 @@ The measured table (radix 10, from the built library — **re-run it, do not cop
       Verify: a scenario-by-scenario count recorded here, showing no live scenario dropped.
 - [ ] 5.2 Run the full recipe in both repos. Verify: `../lean-basen` `lake build` green with
       its gate lines; this repo `openspec validate --all` (12/12); `nix build
-    '.#checks.aarch64-darwin.formatting'` green.
+  '.#checks.aarch64-darwin.formatting'` green.
 - [ ] 5.3 Record any `codec` finding found while doing §3–§4 under §Findings below,
       **without acting on it**. Verify: the section exists and names them or says none.
 
@@ -142,6 +142,45 @@ The measured table (radix 10, from the built library — **re-run it, do not cop
 ---
 
 ## §Landed
+
+### §3 (2026-11-24, `../lean-basen` `0343787`, `029a077`, `26fe006`, `bdea948`)
+
+**Gate: `755 = 695 + 60` theorems, `184 = 166 + 18` defs, 31 jobs.** Was `744 = 689 +
+55`, `173 = 157 + 16`. Footprints `559 [propext, Quot.sound] + 87 [propext] + 49
+axiom-free = 695`; `#print` blocks `702`.
+
+**Landed:** `BaseN.Common.RunThenTail` (flat `elem`/`step`/`tail`/`htail`/`arity`, with
+`decodeFull` the composition by definition and `encode` the block layer); `b64ThenTail`
+and `b32ThenTail` with `b64ThenTail_decodeFull` / `b32ThenTail_decodeFull`, **each one
+tactic line (`intro n s; rfl`)**, `[propext, Quot.sound]`-only; `runThenTailInstances`
+with `_names`/`_length`/`_members`, plus `allInstances_cover`.
+
+**Four findings worth carrying:**
+
+1. **`Perm` leaks `Classical.choice`.** `allInstances_cover`'s first draft stated
+   coverage as `(runNames ++ runThenTailNames).Perm [...]`. `decide` closes it and the
+   result reports `[propext, Classical.choice, Quot.sound]` — a dependent inductive over
+   a list. Replaced by the concatenation equality: same force, additionally pins order,
+   and `[propext, Quot.sound]`-only. Found on the law before it shipped, by `#print
+axioms` on the draft.
+2. **`NamedRunThenTail` needs `Type 1`, not `Type`** — `RunThenTail` bundles `Codec`
+   values, so `String × RunThenTail (List UInt8) : Type 1`. Same shape as `NamedRun` in
+   §2, and the same error message.
+3. **`List.disjoint` does not exist** in this toolchain. Disjointness is stated as
+   `runNames.all (fun n => !runThenTailNames.contains n) = true`, which `decide` closes.
+4. **Delete-the-b32-entry is the case one list could not catch.** `_members`' remaining
+   conjunct stays true, and only `allInstances_cover` (plus the literal in `_length`)
+   refuses. That is the measured value of the cross-list law.
+
+**Mutations run, all fail the build, none committed:** delete the `b32` entry → `_names`,
+`_length`, `_members`, `allInstances_cover`; `_length` `2` → `3` → `_length`; drop
+`"b64"` from the cross-list literal → `allInstances_cover`; `b64ThenTail`'s `arity`
+`1` → `2` → `b64ThenTail_decodeFull` at `Base64.lean:894`; delete
+`b32ThenTail_decodeFull` from `gatedNames` → three arms naming it.
+
+**Not done in §3, by design:** `RunThenTail.rel`. `Run` carries the least-fixpoint
+relation as a fourth interpretation; `RunThenTail` carries `decodeFull`/`encode` only.
+No task asked for it and nothing consumes it; recorded here rather than added silently.
 
 ### §1–§2 (2026-11-24, `../lean-basen` `2790651`, `032d019`; review fixes `7505989`, `17f35de`)
 
