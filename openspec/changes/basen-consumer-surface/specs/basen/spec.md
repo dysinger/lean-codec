@@ -37,13 +37,23 @@ base32/64 composition is legitimately exposed as `decodeFullB{32,64}`/
 `encodeB{32,64}` over the `Bytes n` substrate, and those are the value's own
 entry points, not a parallel bespoke implementation.
 
-**Every base SHALL also expose its whole-input decoder through the one uniform
-`Run` entry.** A `Run` value (`BaseN.Common.Run`, polymorphic in its element type)
-bundles the element description with its productivity witness; `Run.decodeFull`
-is the inherited whole-input decoder and is the same call for every base. Seven
-`Run` values SHALL exist — one per base — so that a consumer never assembles
-`{ elem := …, step := … }` at a call site and never needs to know which base's
-element it is holding to reach a whole-input decode.
+**Every base SHALL expose its whole-input decoder as a named value, in one of
+two shapes chosen by the base's own structure.** The five fixed-width bases
+(2/4/8/10/16) SHALL each expose a `Run` value (`BaseN.Common.Run`, polymorphic in
+its element type) bundling the element description with its productivity
+witness; `Run.decodeFull` is their whole-input decoder and is one call for all
+five. The two padded bases (32/64) SHALL each expose a `RunThenTail` value
+carrying the full-block element, its witness, the terminal tail, its witness and
+the tail's arity bound; its decoder is the block-run-plus-tail composition.
+
+**The two shapes are not interchangeable and the distinction is a fact about the
+types, not a preference.** A `Run` over a `List UInt8` element has whole-input
+decoder type `Option (List (List UInt8))` — a list of blocks — whereas every base's
+committed whole-input decoder returns `Option (List UInt8)`. Exposing the padded
+pair as a `Run` would therefore either return the wrong type or require overriding
+the inherited decoder, encoder and relation. The padded pair's `RunThenTail`
+decoder SHALL be proved **equal as a function** to the committed
+`decodeFullB32`/`decodeFullB64`.
 
 #### Scenario: Base16/32/64 are Codec values
 
@@ -80,17 +90,24 @@ element it is holding to reach a whole-input decode.
   quantifies only over canonical `B32`/`B64` values — and the terminal-tail shape
   of those values has no constructor that can carry trailing data.
 
-#### Scenario: Every base exposes a `Run`, and it is the same call
+#### Scenario: The five fixed-width bases share one call
 
-- **WHEN** a consumer holds any of the seven bases' `Run` values — `bitRun`,
-  `quartetRun`, `octRun`, `digRun`, `hexRun`, `b32Run`, `b64Run`
-- **THEN** `Run.decodeFull` applies to each at the same type shape, with no
-  per-base adapter, no hand-assembled `{ elem := …, step := … }` record, and no
-  case analysis on which base is held. For the five unpadded bases the result
-  type is `Option (List UInt8)`; for the padded pair it is the same, and the
-  composed `Run`'s decoder is **proved equal** to the committed
-  `decodeFullB32`/`decodeFullB64` — the uniform entry is a restatement of the
-  existing decoder, not a second implementation of it.
+- **WHEN** a consumer holds any of `bitRun`, `quartetRun`, `octRun`, `digRun`,
+  `hexRun`
+- **THEN** `Run.decodeFull` applies to each at the same type and argument shape,
+  with no per-base adapter, no hand-assembled `{ elem := …, step := … }` record,
+  and no case analysis on which base is held. The result type is
+  `Option (List UInt8)` in all five cases.
+
+#### Scenario: The padded pair's entry names the base and nothing else
+
+- **WHEN** a consumer holds `b32ThenTail` or `b64ThenTail`
+- **THEN** one call that names the base and a `Bytes n` decodes it, passing
+  neither the block element, nor the block's witness, nor the tail, nor the arity
+  bound. The call is **not** `Run.decodeFull` — the two shapes are distinct types
+  — and its decoder is **proved equal as a function** to the committed
+  `decodeFullB32`/`decodeFullB64`, so a consumer cannot be reading a second
+  implementation that drifts from the one the rejection laws are stated over.
 
 ### Requirement: One package covers all seven bases
 
@@ -191,15 +208,16 @@ the two into one operation would make the lax path reject input it must accept.
   a sentence forbidding the raw-syntax form would be a rule about how to write the code,
   which is not observable behaviour.
 
-#### Scenario: The strict reader rejects a lax spelling the quotient accepts
+#### Scenario: The strict reader and the quotient are two different predicates
 
-- **WHEN** the strict reader is applied to `"007"` and `"  7"` at radix 10, and to the
-  canonical `"7"`
-- **THEN** it returns `none` for the first two and `some 7` for the third, while the lax
-  fold returns `some 7` for all three. The two objects differ **exactly** on the
-  non-canonical spellings, and that difference is a proved biconditional rather than a
-  comment: the strict reader yields a value iff the input is the canonical form of the
-  numeral it denotes.
+- **WHEN** the strict reader is applied to `"7"`, `"007"` and `" 7"` at radix 10
+- **THEN** it returns `some 7` only for `"7"`; `"007"` is rejected because the quotient
+  collapses it to `"7"` (leading zeros are information-free variation), and `" 7"` is
+  rejected because its spelling contains a blank even though the quotient also collapses
+  it. The quotient's normaliser accepts both `"007"` and `" 7"`; the strict reader accepts
+  neither. The difference is a proved equivalence between the two predicates, not a
+  comment, and the reader's contract is stated over an explicit `some`: it yields `some n`
+  exactly when the normaliser accepts the input **and** the lax fold yields `n`.
 
 ## ADDED Requirements
 
@@ -211,12 +229,9 @@ witness, a block/tail split, or the terminal-tail `Codec` — those are properti
 and SHALL live in the base's own value.
 
 This is an **interface** requirement, not a mathematical one: the underlying decoder is the
-same function either way, and the uniform entry SHALL be proved to be that function rather
-than a second implementation of it.
-
-The requirement SHALL NOT be satisfied by a dispatcher on a runtime radix index. There
-remains no `Base` inductive and no `encode (b : Base)` / `decode (b : Base)`: the radix lives
-in the value the consumer already holds, and the uniform entry is that value's own field.
+same function either way. The requirement SHALL NOT be satisfied by a dispatcher on a
+runtime radix index — there remains no `Base` inductive and no `encode (b : Base)` /
+`decode (b : Base)`.
 
 #### Scenario: A consumer holds a base, not its parts
 
@@ -225,17 +240,16 @@ in the value the consumer already holds, and the uniform entry is that value's o
   neither the block element nor the tail element nor the block's productivity witness. The
   padded bases' block/tail composition and its `≤ 1` tail commitment stay inside that value.
 
-#### Scenario: The uniform entry is the committed decoder, not a twin
+#### Scenario: The padded entry is the committed decoder, not a twin
 
-- **WHEN** the uniform entry's decoder is compared with the committed whole-input decoder
-  for the padded bases
+- **WHEN** the padded entry's decoder is compared with the committed whole-input decoder
 - **THEN** they are **equal as functions**, established by a proved equation, so a consumer
   cannot be reading a second implementation that drifts from the one the rejection laws are
   stated over.
 
 #### Scenario: No radix index appears
 
-- **WHEN** the uniform entry points are enumerated
+- **WHEN** the entry points are enumerated
 - **THEN** each takes the base's own value as an argument; none takes a `Nat` radix, a
   `Base` constructor, or any other runtime index. A consumer selects a base by holding a
   different value, exactly as it does today.

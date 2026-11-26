@@ -74,90 +74,199 @@ only if the enumeration needs them co-located; the default is to leave it where
 it is and let the enumeration module import it. A file move is a diff that
 touches a proved module for no behavioural gain.
 
-### D2 — The padded pair gets a `Run` by _naming the composition_, not by generalising `Run`
+### D2 — The padded pair gets a `RunThenTail`, because `Run`'s codomain is wrong for it
 
-Base32/64 are block-run **+** terminal tail, and the tail is what makes a padded
-input decode at all. `Run α` describes only the repeated part. Two shapes are
-possible:
+**RESOLVED 2026-11-24, by measurement. The original decision (shape (b), a `Run`-shaped
+value) was FALSIFIED.** This section records the measurement, not a preference.
 
-- **(a)** a new type `RunThenTail α` bundling a `Run (List α)`, a tail `Codec`,
-  and the arity commitment;
-- **(b)** a `Run (List UInt8)` whose `decodeFull` is defined as the existing
-  composition, with the equality to `decodeFullB32`/`decodeFullB64` proved.
+#### The measurement that decides it
 
-**Chosen: (b).** The specification asks for _one call shape_ and _proved
-equality to the committed decoder_, and (b) delivers both while adding a value
-rather than a type. Under (a) a consumer still writes two different calls — one
-for the five, one for the pair — which is the problem stated in the proposal.
+`Run.decodeFull` is `Codec.decodeFull r.elem r.step n s : Option (List α)`
+(`BaseN/Common.lean:492`). The padded bases' element is `Codec (List UInt8)`
+(`b64BlockElem`, `Base64.lean:448`). Therefore a `Run (List UInt8)`'s `decodeFull` has
+type **`Option (List (List UInt8))` — a list of blocks** — while the committed
+`decodeFullB64 : {n : Nat} → Bytes n → Option (List UInt8)` returns a **byte** list
+(`#check` on both, this session).
 
-**The cost, named.** Under (b) the value is not literally `{ elem, step }` —
-`decodeFull` must be the composition, so the value either overrides the inherited
-decoder or the composition is a separate named function with an equality law.
-Both are acceptable; the implementer takes whichever the type system permits
-without weakening `Run.decodeFull` for the five bases, and **records which in the
-commit message**. If overriding forces a change to `Common.Run`, the change is
-withdrawn to a follow-up: `Run` is shared by five bases and a `codec`-adjacent
-type, and editing it to serve the padded pair would be the tail wagging the dog.
+So the delta spec's sentence "for the padded pair it is the same" was **false of the
+type**, not merely awkward. No spelling of the call fixes that; only overriding the
+projection could, and:
 
-**Concretely measured, so this is not speculative:** the pair's elements and both
-witnesses exist (`b32BlockElem`/`b32BlockConsumesByte`, `b64BlockElem`/
-`b64BlockConsumesByte`), `b64BlockElem_unambiguous` exists (`Base64.lean:565`),
-and the `≤ 1` tail commitment is already inside `decodeFullB64`. **No new
-mathematics beyond the equality law**, and if the equality turns out to need a
-non-trivial lemma the implementer **stops and reports** — that would mean the
-committed decoder is not the composition it is documented as, which is a finding,
-not a task.
+- a structure **extending** `Run` **inherits** the projection — `rfl`-proved that
+  `@Run.decodeFull (List UInt8) b64Ext.toRun n s = Codec.decodeFull b64BlockElem
+b64BlockConsumesByte n s`, i.e. still the block run
+  (`scratch/es-3.1-run-cannot-carry-composition.lean`);
+- overriding would need `decodeFull`, **`encode`** and **`rel`** — three of the four
+  interpretations — because `Run.encode` is `encodeRepeat elem` while `encodeB64` is
+  `b64Split_ofBytes` + `encodeRepeat` + tail. A structure with every implementation
+  field overridden is a different type wearing `Run`'s constructor, not a
+  generalisation of it.
 
-### D3 — The strict reader is a top-level function, not an `Iso` and not a `Codec`
+#### Chosen: shape (a), `RunThenTail`, with the element and witness **flattened**
 
-`numeralText b ds : Option Nat`.
+```lean
+structure RunThenTail (α : Type) where
+  elem : Codec α
+  step : ConsumesByte elem
+  tail : Codec α
+  htail : ConsumesByte tail
+  arity : Nat            -- the tail holds at most this many elements
+```
 
-**Why not an `Iso`.** The strict reader is _not_ injective on the raw syntax —
-`"007"` has no image — and its "inverse law" would have to say "the lax fold
-agrees on the image", which is the lax law plus a guard. Reifying it as an `Iso`
-would either rebuild `numeralIso` or state a law weaker than the one already
-proved. The object a text parser needs is a _rejection_, and a function states a
-rejection honestly.
+Its `decodeFull` is the composition by definition, and both instantiations prove
+**equal to the committed decoders by `rfl`**, `[propext, Quot.sound]`-only — measured
+in `scratch/es-3.1-runthen-tail-rfl.lean`
+(`b64ThenTail_decodeFull`, `b32ThenTail_decodeFull`).
 
-**Why not a `Codec`-shaped value.** A numeral is not a `Codec` over a fixed
-alphabet position: its length is not bounded by the description, and the natural
-`Codec` encoding of "one or more digits" is the `relRepeat` triple, which returns
-a run rather than a value. Forcing the `Codec` shape would make `lean-ip`'s
-grammar carry a run where it wants a `Nat`.
+**The flattening is load-bearing.** A first attempt held `blocks : Run α` as a field;
+the projections then do not reduce and `decodeFull r.blocks`/`decodeFull r.tail` both
+fail to close. Flattening `elem` and `step` directly into the structure is what makes
+the `rfl` go through. **Do not "tidy" this into a nested `Run` field.**
 
-**The contract is a biconditional, stated over `trimFor`, not over a new
-predicate.** `numeralText b ds = toNat b ds ↔ trimFor b ds = some ds` — i.e. the
-strict reader agrees with the lax fold **exactly** on the canonical forms. This
-is the strongest statement available without a second notion of canonicity, and
-it is what the spec's scenario asserts.
+#### Why not (b), stated as precedent rather than as taste
 
-**The empty-input question is resolved, not deferred.** `toNat b [] = some 0`
-(`toNat_nil`), and `trimFor b [] = none` (the empty input names no number, D4 of
-`basen-radix`). So under the biconditional the strict reader **rejects** `[]`.
-That is the desired behaviour (an IPv4 octet is not empty), it falls out of the
-statement rather than being added as a case, and it is the one place the two
-readings visibly differ — recorded as a scenario.
+This package has **already answered "must every run shape be a `Run`?" with no**.
+`varintRun` (`BaseN/Varint.lean:129`) is a plain
+`List UInt8 → Option (List UInt8 × UInt8)` recursion, deliberately not a `Run` value,
+and `basen-varint-radix`'s archived `design.md` records that an earlier draft asserted
+it was `Run`-shaped and that this was **an error to correct**. The repo's established
+idiom for "the whole-input shape needs more than the repetition" is _a named function
+that composes_ — `decodeHexFold` (`Base16.lean:682`) is `Run.decodeFull hexRun` after a
+pre-pass, a bespoke entry point beside `Run` rather than a widened one. `RunThenTail` is
+that idiom with a bundle to carry the arity commitment.
 
-### D4 — The seven are enumerated from one source, in the `radixInstances` form
+#### The cost, paid honestly, and what changes in the spec
 
-`runInstances : List (String × Sigma (fun α => Run α))` — or whatever shape the
-existential permits — with `runInstances_length` and `runInstances_names`
-asserted, mirroring `radixInstances`/`radixInstances_length`/
-`radixInstances_radices` (`RadixTie.lean:1136-1145`).
+The spec's "one call shape" claim becomes **two true statements**:
 
-**Why this shape and not a `Finset` of names.** The precedent exists and is
-proved, and reusing it means the reviewer compares one list against another
-rather than learning a second idiom.
+1. **five fixed-width bases: one `Run` value, one call — `Run.decodeFull r n s`;**
+2. **the padded pair: a named `RunThenTail` entry whose decoder is _proved equal_ to
+   `decodeFullB{32,64}`** — not the same call, but the same function, reached by a call
+   that names the base and nothing else.
 
-**Why it is worth the existential cost.** Without it, "all seven have a `Run`" is
-a claim in a docstring — the exact defect this repository has closed repeatedly
-(a completeness claim that fails silently). With it, deleting `octRun` fails the
-build.
+The enumeration therefore becomes **two asserted lists** (§3.5), each length- and
+member-asserted. Under one list this is structurally impossible: the element types
+differ, _and_ the two decoders' codomains differ.
 
-**If the existential proves unworkable**, the fallback is a `List Nat` of radices
-plus a `∀ b ∈ runInstances, ∃ r : Run _, …` — weaker (it does not name the
-values) but still length- and membership-asserted. **The implementer reports
-which was used**; the fallback is acceptable, an unasserted list is not.
+**What this costs:** a consumer holding "some base" cannot write one call without a
+sum/closure; it must know which shape it holds. Accepted because the alternative buys
+uniformity _of spelling_ by making `Run`'s type lie about what it returns.
+
+### D3 — The strict reader: two named predicates, and the contract is the **`some`-form**
+
+**REVISED 2026-11-24. The contract this section originally stated is FALSE, and the
+measurement that shows it is below.** `numeralText b ds : Option Nat` is still the right
+object shape (not an `Iso`, not a `Codec` — those grounds are unchanged and at the end of
+this section); what changed is the _contract_ and the _number of predicates_.
+
+#### The measurement
+
+Run against the built library this session (radix 10; `'7'` is `[55]`, `' 7'` is
+`[32,55]`, `'007'` is `[48,48,55]`):
+
+| input   | `trimFor 10` | `toNat 10` |
+| ------- | ------------ | ---------- |
+| `"7"`   | `some [55]`  | `some 7`   |
+| `"007"` | `some [55]`  | `some 7`   |
+| `" 7"`  | `some [55]`  | **`none`** |
+| `"  7"` | `some [55]`  | **`none`** |
+| `""`    | `none`       | `some 0`   |
+| `"0"`   | `some [48]`  | `some 0`   |
+
+Three facts follow, and each kills one candidate contract:
+
+1. **`trimFor` absorbs leading blanks** (`" 7"` → `[55]`), so the live spec's
+   "three spellings are one value" scenario **is** satisfied and `README.md:1017`
+   (`trimFor 10 "  7" -> some [55]`) **is correct**. An earlier session mis-typed the
+   byte vector as `[32,53,55]` (`" 57"`) and briefly believed the README was wrong.
+   It is not. **This is why the rule is "the command wins", not "the command confirms".**
+2. **`"007"` IS canonical under `trimFor`** — it collapses to `[55]`. So a contract
+   stated as `numeralText b ds = toNat b ds ↔ trimFor b ds = some ds` is false on
+   `"007"` (left `none`, right `some [55] = some [48,48,55]` is `False`). **That is the
+   input the reader exists to reject**, so the false form cannot be the contract at all.
+3. **`toNat` rejects a leading blank** (`" 7"` → `none`) while `trimFor` accepts it.
+   So `trimFor`'s domain is strictly _larger_ than `toNat`'s.
+
+#### The contract: the `some`-form
+
+```lean
+theorem numeralText_spec (hr : IsRadix b) :
+  numeralText b ds = some n ↔ trimFor b ds = some ds ∧ toNat b ds = some n
+```
+
+Equivalently, by `trimFor_idem`, `numeralText b ds = some n ↔ trimFor b ds = some ds ∧
+toNat b ds = some n` reduces to _"the normaliser accepts it, and the lax fold yields
+exactly this number"_. **Take the `some`-form, not an `isSome` form**: `isSome` on both
+sides is satisfied by `none`/`none`, which hides which number is produced.
+
+Consequence, falling out rather than added as a case: **`""` is rejected**
+(`trimFor b [] = none` while `toNat b [] = some 0`).
+
+#### Two predicates, because one name cannot mean two things
+
+- **`isCanonical b ds := trimFor b ds = some ds`** — the canonical-form predicate.
+  This is `basen`'s own semantics: the quotient's image.
+- **`isDigitsOnly b ds`** — canonical **and** containing no blank. This is a
+  _numeral-internal_ fact ("the spelling uses only alphabet bytes"), stated as such.
+
+`numeralText` uses **`isDigitsOnly`**, because that is what a text parser wants and it is
+the conservative default: it rejects `" 7"` as well as `"007"` as well as `""`.
+
+**The two must be named separately and related by a theorem**
+(`isDigitsOnly → isCanonical`), because `" 7"` is a genuine fork: `basen`'s quotient
+says it denotes `7` (information-free leading whitespace, and `trimFor` proves it),
+while a wire-format grammar says a blank is not in the alphabet. **Neither is "stricter";
+they are different predicates.** Naming one `numeralText` and letting callers guess is
+the `[D9]` "two predicates, no coercion" cost paid again in the opposite direction.
+
+#### Why `basen` does not name it after RFC 3986
+
+`lean-ip` needs `"010"` rejected — **`isCanonical` already does that**
+(`trimFor 10 "010"` collapses to `[49,48] ≠ [48,49,48]`), and `isDigitsOnly` inherits it.
+What `lean-ip` adds is "no whitespace in a dec-octet", which is a fact about **RFC 3986's
+`dec-octet` production**, not about `basen`'s numeral quotient. `[S3]`/`[W5]` put concrete
+formats in their own packages; `basen` implements RFC 4648 plus its own base-2/4/8/10
+specs and must not silently acquire a URI grammar. So the predicate is named for what it
+is (`isDigitsOnly`) and `lean-ip` cites the RFC when it _chooses_ it.
+
+#### Unchanged: why a function and not an `Iso` or a `Codec`
+
+**Not an `Iso`:** the reader is not injective on the raw syntax (`"007"` has no image),
+so its inverse law would be the lax law plus a guard — weaker than `numeralIso`, which is
+already proved. **Not a `Codec`:** a numeral's length is not bounded by the description,
+so the natural `Codec` encoding is the `relRepeat` triple, which returns a run where
+`lean-ip` wants a `Nat`.
+
+### D4 — The enumeration: one list for the five, a second for the padded pair
+
+**AMENDED 2026-11-24 — §2 landed with the five-list only; §3 adds the second.**
+
+Landed (§1–§2, `BaseN/RunInstances.lean`):
+`runInstances : List (String × Sigma (fun α => Run α))` over the five fixed-width bases,
+with `runInstances_names` (a `rfl` against the literal `["bit","quartet","oct","dig","hex"]`),
+`runInstances_length` (`= 5`) and `runInstances_members` (the value at each index is _that_
+base's `Run`). The preferred `Sigma` shape worked; **the `List Nat` fallback was not
+needed.**
+
+**§3 adds a second asserted list for the padded pair**, because under D2 they are
+`RunThenTail`, not `Run` — one list over both types is impossible without a sum. The
+second list mirrors the first's three laws:
+`runThenTailInstances` + `_names` + `_length` (`= 2`) + `_members`.
+
+**Why two lists and not one sum-typed list.** A sum would let a `Run` value masquerade in
+the `RunThenTail` slot or vice versa; two lists keep each shape's membership law exact.
+The cost is that "every base has an entry" is now a claim about two lists — so §3.5 also
+adds a **cross-list** law asserting the two lists' names are disjoint and together cover
+exactly the seven known bases.
+
+**Why the existential at all.** Without it, "the five have a `Run`" is a docstring claim —
+the exact defect this repository has closed repeatedly (a completeness claim that fails
+silently). With it, deleting `octRun` fails the build (mutation-tested in §2.2).
+
+**What `runInstances_members` does and does not catch** (learned the hard way, recorded in
+the file): it fires when a list _slot_ and the named constant beside it diverge. It does
+**not** catch a mutation made _inside_ a `Run` value, because both sides read the same
+constant. Its docstring now says so; an earlier revision claimed otherwise.
 
 ### D5 — Every new public declaration lands pinned in the same commit
 
@@ -172,36 +281,40 @@ self-contained.
 
 ## Risks / Trade-offs
 
-- **[D2's equality law turns out to need real work]** → Mitigation: the
-  implementer measures it before writing the proof. If it needs a lemma beyond a
-  `rfl`/`simp`-chain, **stop and report**: a committed decoder that is not the
-  composition it is documented as is a defect in `basen`, not a task in this
-  change.
+**Both risks that gated §3/§4 have now FIRED and been resolved — see D2 and D3.** What
+remains is the risk of _implementing them wrongly_, not of them being wrong.
 
-- **[Overriding `Run.decodeFull` for the padded pair forces a `Common.Run`
-  edit]** → Mitigation: refused. Changing a shared type to serve one pair risks
-  the five bases and the `codec`-facing surface. Fall back to option (a) of D2 as
-  a **follow-up change**, and this change ships the five plus D3.
+- **[D2's `rfl` is more than `rfl` in practice]** → Mitigation: measured, not assumed.
+  `scratch/es-3.1-runthen-tail-rfl.lean` proves both instantiations by `rfl`,
+  `[propext, Quot.sound]`-only, **only with `elem`/`step` flattened into the structure**.
+  A nested `blocks : Run α` field was tried and does not reduce. Copy the probe; do not
+  re-derive the shape.
 
-- **[The existential in D4 is awkward over polymorphic elements]** → Mitigation:
-  the `List Nat` + `∃ r : Run _` fallback, which still asserts length and
-  membership. An unasserted list is the only unacceptable outcome.
+- **[D2 tempts an edit to `Common.Run`]** → **Refused, and now unnecessary.** If the
+  implementer finds themselves wanting one, that is a signal they are rebuilding shape
+  (b), which D2 falsifies. Stop and re-read D2.
 
-- **[The strict reader's biconditional is false as stated]** → Mitigation: this
-  is the highest-risk statement in the change. It is proved **first**, before any
-  other Part-3 work, on `"7"`/`"007"`/`" 7"`/`""` at radix 10. If the
-  biconditional fails, the true statement is found and the spec corrected in the
-  same commit — the standard rule here — and the implementer **reports the
-  counterexample** rather than narrowing the reader's behaviour silently.
+- **[The enumeration's two lists drift apart]** → Mitigation: D4's cross-list law (§3.5)
+  asserts disjointness and exactly-seven coverage. Without it, two lists are two chances
+  to under-count.
+
+- **[D3's contract is stated in the wrong form]** → This defect already shipped once:
+  `↔ trimFor b ds = some ds` is false on `"007"`. Mitigation: D3's `some`-form is the
+  contract; `tasks.md` 4.1 proves it on the **six** literal rows before `numeralText` is
+  defined. If it fails, **report the counterexample, do not weaken the statement**.
+
+- **[The `" 7"` measurement is miscopied]** → **Already happened, twice**, in one session:
+  once by a worker (`"007"` claimed to survive `trimFor`; it does not) and once by the
+  owner agent (byte vector mistyped as `[32,53,55]`, which is `" 57"`, making a correct
+  README look wrong). Mitigation: derive literal byte vectors from `String.toList` in the
+  same probe, never by hand. `' 7'` is `[32,55]`; `'7'` is `[55]`.
 
 - **[Scope creep into a `codec` change]** → Mitigation: the proposal names the
-  probe as out of scope. If `takeWhile` or `alt` surfaces a `codec` problem while
-  implementing this, it is **recorded in the change's tasks.md as a finding** and
-  not acted on. That keeps it visible without opening a second changeset.
+  `takeWhile`/`alt` probe as out of scope. A `codec` problem discovered here is recorded
+  in `tasks.md` §3.5's Findings section and **not acted on**.
 
-- **[Two-repo commit hazard]** → Mitigation: code commits go to `../lean-basen`,
-  planning and spec to this repo. Both are committed per part; neither session
-  ends with a half-committed pair.
+- **[Two-repo commit hazard]** → Mitigation: code commits go to `../lean-basen`, planning
+  and spec to this repo, per part. Neither session ends half-committed.
 
 ## Migration Plan
 

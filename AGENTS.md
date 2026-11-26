@@ -2,7 +2,70 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: run `openspec list --json` — **no open change as of 2026-11-24**
+> ## START HERE: `basen-consumer-surface` is OPEN — start at `tasks.md` §3.1
+>
+> **Run `openspec list --json` first; it is the authority. This block is the pointer.**
+>
+> ```
+> openspec/changes/basen-consumer-surface/
+>   tasks.md      <- the first section is a NEXT-SESSION banner; read it
+>   design.md     <- D2 and D3 were REVISED 2026-11-24 by measurement; the older
+>                    versions are FALSE. D2/D3 win over any older text.
+>   specs/basen/  <- the delta
+> ```
+>
+> ### State at 2026-11-24
+>
+> |                |                                                                                                        |
+> | -------------- | ------------------------------------------------------------------------------------------------------ |
+> | **§1–§2**      | ✅ **DONE**, committed in `../lean-basen` `2790651`, `032d019`, plus review fixes `7505989`, `17f35de` |
+> | **§3**         | **next.** Start at **§3.1** — copy `../lean-basen/scratch/es-3.1-runthen-tail-rfl.lean`                |
+> | **§4**         | after §3. Independent of it. Start at **§4.1** — re-measure six rows                                   |
+> | **§5**         | integration + spec conformance, last                                                                   |
+> | **gate**       | `basen` `744 = 689 + 55` theorems, `173 = 157 + 16` defs, 31 jobs                                      |
+> | **open tasks** | 16                                                                                                     |
+>
+> ### The three things that will waste the next session
+>
+> **1. Do not re-decide D2.** The plan originally chose a `Run`-shaped value for the padded
+> pair. It is **falsified by the types**: `Run (List UInt8)` has
+> `decodeFull : Option (List (List UInt8))` — a list of blocks — while every base's
+> committed decoder returns `Option (List UInt8)`. The decision is `RunThenTail`, shape (a),
+> with `elem`/`step`/`tail`/`htail`/`arity` **flattened** (a nested `Run` field does not
+> reduce under `rfl`). Both `rfl` proofs already exist in `scratch/`. **This package has
+> already answered "must every run shape be a `Run`?" with no** — `varintRun` is
+> deliberately not one, and an archived design records the plan that said otherwise as an
+> error.
+>
+> **2. Do not re-decide D3, and do not trust a hand-written byte vector.** The original
+> contract `numeralText b ds = toNat b ds ↔ trimFor b ds = some ds` is **false on `"007"`**
+> (`trimFor 10 "007" = some [55]`, `toNat 10 "007" = some 7`). The contract is the
+> **`some`-form** over two named predicates (`isCanonical`, `isDigitsOnly`). In one session
+> both a subagent and the owner mistyped a literal: `[32,53,55]` is `" 57"`, not `" 7"`
+> (`[32,55]`) — that mistake made a correct `README.md:1017` look wrong. **Derive byte
+> vectors with `String.toList`.**
+>
+> **3. Every number you write comes from a command you ran.** The §1–§2 session produced
+> four prose defects and zero code defects: a stale count (693/676 where the truth was
+> 696/689), an arithmetic claim that did not close ("six extra" for a delta of seven), a
+> `#print axioms` block that did not exist, and a "different shape" reason that `#check`
+> refutes. All four were fixed in `17f35de`. This repo's recorded failure mode is not a
+> false theorem — it is a true theorem beside a false sentence.
+>
+> ### After this change
+>
+> The downstream libraries are **`lean-ip`** (RFC 3986/4291) and **`lean-text`** (UTF-8),
+> then a varint/protobuf layer. None exists yet; `../lean-*` is `lean-codec`, `lean-basen`,
+> `lean-nix-flake-template` and nothing else. **Do not start them before this change
+> archives.** Measured reason: the last downstream port (`lean-basen`, 2026-10-18) was
+> followed by **26 more `codec` changes** — the interface gap has to close first.
+>
+> **Deliberately out of scope here** and not to be added back: a probe of `takeWhile` vs
+> UTF-8, or of `alt` vs an IPv6 grammar. Those belong to the consumer that hits them.
+>
+> ---
+>
+> ## History: `codec-decodeone-completeness` (archived 2026-11-24)
 >
 > **`codec-decodeone-completeness` landed and ARCHIVED 2026-11-24** as
 > `openspec/changes/archive/2026-11-24-codec-decodeone-completeness/` (18/18). It closed
@@ -736,13 +799,15 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 | Question                       | Authoritative file                                                               |
 | ------------------------------ | -------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **none open as of 2026-11-24**          |
+| **What is the task right now** | whatever `openspec list --json` reports; **`basen-consumer-surface` is open**    |
 | Open changes + task counts     | `nix develop --command openspec list --json`                                     |
 | Are the spec deltas sound      | `nix develop --command openspec validate --all`                                  |
 | Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`) |
 | Lessons (not direction)        | `openspec/lean-notes.md`                                                         |
 
-**No change is open as of 2026-11-24; everything below is archived history.**
+**One change is open as of 2026-11-24: `basen-consumer-surface`** — pointer at the top of
+this file, §1–§2 landed, next task §3.1. Everything below that change's section is archived
+history.
 `codec-decodeone-completeness` **archived 2026-11-24** (18/18) as
 `openspec/changes/archive/2026-11-24-codec-decodeone-completeness/`, `+1 / ~0 / -0` at
 sync (one ADDED `codec` requirement, four scenarios, nothing dropped). It closed

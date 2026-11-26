@@ -1,159 +1,209 @@
 # Tasks
 
-Two repositories. **Code** lands in `../lean-basen`; **this change and the spec
-delta** live in `lean-codec`. Each part is a self-contained set of commits in
-both repos — do not end a session with one side committed and the other not.
+> ## ⚠️ NEXT SESSION STARTS HERE
+>
+> **Read `design.md` D2 and D3 before touching code. Both were REVISED on 2026-11-24 by
+> measurement, and the earlier versions are FALSE.** If a task text below ever disagrees
+> with D2/D3, **D2/D3 wins** — they carry the measurements.
+>
+> **§1 and §2 are DONE and committed** (see §Landed). **Your first task is §3.1.**
+>
+> **The single most likely way this session goes wrong:** re-deriving a shape that has
+> already been measured. `scratch/es-3.1-runthen-tail-rfl.lean` in `../lean-basen` already
+> contains the exact `RunThenTail` definition and both `rfl` proofs. **Copy it; do not
+> redesign it.** The same applies to D3's contract, whose six-row measurement table is in
+> `design.md` and must not be re-guessed.
 
-**The hard stop is after §2.** At that point the gate is green, five bases have a
-uniform `Run` entry, and the work is a coherent unit. §3 and §4 are independent of
-each other and may be abandoned without leaving a red gate.
+Two repositories. **Code** lands in `../lean-basen`; **this change and the spec delta** live
+in `lean-codec`. Each part is a self-contained set of commits in both repos — do not end a
+session with one side committed and the other not.
 
 Every new public declaration needs its `#guard_msgs` footprint block **and** its
-`gatedNames`/`definitionSurfaceAllowlist` entry **in the same commit** — there is
-no partial state in this repo. `Axioms.lean`'s header constants
-(`741 = 686 + 55` at the time of writing) move with them and are re-derived from
-the gate's own output, never pasted.
+`gatedNames`/`definitionSurfaceAllowlist` entry **in the same commit**. `Axioms.lean`'s
+header constants are `744 = 689 + 55` (theorems) and `173 = 157 + 16` (defs) at `17f35de`;
+they move with every addition and are **re-derived from the build's own error output**,
+never pasted.
 
 ---
 
-## 1. The five unpadded `Run` values (Part 1 — zero new mathematics)
+## 1. The five unpadded `Run` values — ✅ DONE
 
-Measured precondition: all five bases already carry `elem` and `ConsumesByte`
-(`bitElem`/`bitConsumesByte`, `quartetElem`/`quartetConsumesByte`,
-`octElem`/`octConsumesByte`, `digElem`/`digConsumesByte`, plus `hexElem`/
-`hexConsumesByte`). This group is transcription plus pins.
+## 2. The enumeration — ✅ DONE
 
-- [ ] 1.1 Add `bitRun`, `quartetRun`, `octRun`, `digRun` to `BaseN/Base2.lean`,
-      `Base4.lean`, `Base8.lean`, `Base10.lean`, each as
-      `def {x}Run : Run UInt8 := { elem := {x}Elem, step := {x}ConsumesByte }`.
-      Verify: `nix develop --command lake build` is green and `#check
-    BaseN.Base2.bitRun` resolves in a scratch probe.
-- [ ] 1.2 Confirm `hexRun` (`Base16.lean:274`) is unchanged and reachable
-      alongside the four new ones. Verify: no diff to `Base16.lean`; `#check
-    BaseN.Base16.hexRun` still resolves. **Do not move it** — a file move
-      touches a proved module for no behavioural gain (design D1).
-- [ ] 1.3 Pin the four new `def`s: `#guard_msgs` block plus a
-      `definitionSurfaceAllowlist` entry with a reason for each, in the same
-      commit as 1.1. Verify: `lake build` green; mutating one value (e.g.
-      `elem := octElem` inside `quartetRun`) fails the build naming it.
-- [ ] 1.4 Re-derive `Axioms.lean`'s header constants from the gate's own output
-      and update the table and the `expected*` constants together. Verify:
-      `lake build` prints the gate lines with no `header numbers verified`
-      failure, and the printed def count risen by exactly the four added.
-- [ ] 1.5 State the uniform-entry property in `BaseN.lean`'s module docstring,
-      naming `Run.decodeFull` as the one whole-input call and listing the five
-      `Run` values. Verify: the docstring's claims are each re-derivable by a
-      `#check` in a scratch probe; no claim about the gate numbers is written.
-- [ ] 1.6 Record the measurement in `../lean-basen/CHANGELOG.md` (dated section,
-      what landed and what it was measured against). Verify: the section names
-      the gate line it went green at, quoted from the build.
-
-**Stop point.** Green gate, five bases uniform, nothing half-done.
+_(Both landed at `../lean-basen` `2790651`, `032d019`, plus review fixes `7505989`,
+`17f35de`. See §Landed for what was measured and what was corrected.)_
 
 ---
 
-## 2. The enumeration (Part 1's completeness obligation)
+## 3. The padded pair: `RunThenTail` (✅ DECIDED — implement, do not re-decide)
 
-- [ ] 2.1 Add `runInstances` as a single source enumerating all seven `Run`
-      values, with `runInstances_length` (exactly 7) and a membership assertion
-      naming each. Prefer the `radixInstances` shape (`RadixTie.lean:1136`);
-      if the existential over polymorphic elements is unworkable, use the
-      documented fallback (`List Nat` + `∀ b ∈ …, ∃ r : Run _`) and **say which
-      was used in the commit message** (design D4). Verify: deleting any one
-      `Run` from the list fails the build naming the missing member.
-- [ ] 2.2 Mutation-test the assertion in force: remove one member, confirm the
-      build fails; restore. Also change the asserted length, confirm failure.
-      Verify: both mutations fail and the failure messages name the offending
-      member. Do not commit the mutations.
-- [ ] 2.3 Pin 2.1's theorems. Verify: `lake build` green, gate constants
-      re-derived, and `#print axioms` on each new theorem reports
-      `[propext, Quot.sound]`-only.
-- [ ] 2.4 Add the spec scenario's observable behaviour to `CHANGELOG.md`: the
-      enumeration cannot silently shrink, and how that was mutated. Verify: the
-      entry quotes the mutation that failed the build.
+**D2 is resolved. Shape (b) — a `Run`-shaped value — is FALSIFIED by the types**: a
+`Run (List UInt8)` has `decodeFull : Option (List (List UInt8))`, a list of blocks, while
+every base's committed decoder returns `Option (List UInt8)`. Do not re-open this.
 
-**Stop point (the hard one).** Everything above is shippable on its own. §3 and
-§4 follow but are not required for a coherent delivery.
-
----
-
-## 3. The padded pair's composed `Run` (Part 2)
-
-Precondition measured: `b32BlockElem`/`b32BlockConsumesByte`,
-`b64BlockElem`/`b64BlockConsumesByte`, `b64BlockElem_unambiguous`
-(`Base64.lean:565`), and the `≤ 1` tail commitment inside `decodeFullB64`
-(`Base64.lean:870`) all exist. The expected work is **naming and one equality
-law**, not new mathematics.
-
-- [ ] 3.1 **Measure before writing proofs.** Determine whether a padded `Run`
-      whose `decodeFull` is the committed composition can be expressed without
-      editing `Common.Run` (design D2). Write the answer as a comment at the
-      declaration site. Verify: the finding is recorded in `tasks.md` §Landed
-      with the command or probe that established it. **If it requires editing
-      `Common.Run`, stop and report — that is a follow-up change, not this task.**
-- [ ] 3.2 Add `b32Run`/`b64Run` per 3.1's finding. Verify: `#check` resolves and
-      `Run.decodeFull b64Run` is applicable at the same argument shape as
-      `Run.decodeFull bitRun`.
+- [ ] 3.1 Copy `../lean-basen/scratch/es-3.1-runthen-tail-rfl.lean`'s `RunThenTail`
+      structure and its `decodeFull`/`encode` into `BaseN/Common.lean` (beside `Run`).
+      **Keep `elem`/`step`/`tail`/`htail`/`arity` FLATTENED** — a nested `blocks : Run α`
+      field was tried and does not reduce under `rfl`. Verify: the file's own two
+      `example`s still close by `rfl` in a scratch probe importing `BaseN`. **Do NOT edit
+      `Run` itself.**
+- [ ] 3.2 Add `b32ThenTail` and `b64ThenTail` to `BaseN/Base32.lean` / `Base64.lean`,
+      transcribed from the same probe. Verify: `#check` resolves; `lake build` green.
 - [ ] 3.3 Prove the equality to the committed decoders —
-      `Run.decodeFull b64Run s = decodeFullB64 s` and the base32 twin. **Report
-      the proof's size in the commit message.** Verify: `#print axioms` is
-      `[propext, Quot.sound]`-only; a mutation of the composition's `≤ 1` guard
-      breaks the proof.
-- [ ] 3.4 Pin 3.2/3.3 and re-derive the gate constants. Verify: `lake build`
-      green with no `header numbers` failure.
-- [ ] 3.5 Record D2's chosen mechanism and 3.3's proof size in `CHANGELOG.md` and
-      in `BaseN.lean`'s docstring. Verify: neither document states a gate number
-      that is not generated; both name the branch taken.
+      `RunThenTail.decodeFull b64ThenTail s = decodeFullB64 s` and the b32 twin. The
+      probe proves both by **`rfl`**; **report the proof's size in the commit message**.
+      Verify: `#print axioms` is `[propext, Quot.sound]`-only; flipping the `arity` bound
+      from `1` to `2` breaks the proof.
+- [ ] 3.4 Pin every new declaration from 3.1–3.3 and re-derive the gate constants and the
+      universe table. Verify: `lake build` green with no `header numbers` failure; mutate
+      one `gatedNames` entry and confirm the build fails naming it.
+- [ ] 3.5 Add the **second** asserted list for the padded pair to
+      `BaseN/RunInstances.lean` — `runThenTailInstances` + `_names` + `_length` (`= 2`) +
+      `_members`, mirroring the five-list's three laws (design D4) — **plus a cross-list
+      law** asserting the two lists' names are disjoint and together name exactly the
+      seven bases. Verify: delete the b32 entry → build fails; change `_length` to 3 →
+      build fails; remove `"b64"` from the cross-list's expected set → build fails.
+- [ ] 3.6 Record the decided shape and the reason in `BaseN.lean`'s docstring, replacing
+      the current "they keep their own `decodeFullB32`/`B64` entries" paragraph. Verify:
+      the new text states the _codomain_ reason (`Option (List (List UInt8))` vs
+      `Option (List UInt8)`) — not "different shape", which `#check` refutes.
+- [ ] 3.7 Record in `CHANGELOG.md`: what landed, the gate lines quoted from the build, the
+      proof sizes, and that shape (b) was falsified. Verify: every number is one you ran.
+
+**Stop point.** Green gate, seven bases each with a named whole-input entry, in two
+asserted lists.
 
 ---
 
-## 4. The strict numeral reader (Part 3)
+## 4. The strict numeral reader (✅ DECIDED — implement, do not re-decide)
 
-**The biconditional is proved first.** It is the highest-risk statement in this
-change (design D3 and the Risks table). If it is false as stated, find the true
-statement and correct the spec in the same commit, and report the
-counterexample rather than narrowing the reader's behaviour.
+**D3 is resolved. The original contract — `numeralText b ds = toNat b ds ↔ trimFor b ds =
+some ds` — is FALSE on `"007"`.** `trimFor` collapses `"007"` to `[55]`, so the right-hand
+side is false while the left is `none`. Do not re-open this.
 
-- [ ] 4.1 Prove the biconditional `numeralText b ds = toNat b ds ↔ trimFor b ds =
-    some ds` on the four decisive inputs at radix 10 — `"7"`, `"007"`, `" 7"`,
-      `""`. Verify: all four are `decide`-or-`example`-checked and the empty case
-      **rejects** (design D3: `toNat b [] = some 0` but `trimFor b [] = none`).
-      If any case disagrees, stop and report before writing the definition.
-- [ ] 4.2 Add `numeralText : Nat → List UInt8 → Option Nat` to
-      `BaseN/RadixCodec.lean`, in the canonicality section, beside `trimFor` and
-      `normF`. Verify: `#eval numeralText 10 "7" = some 7`, `#eval numeralText 10
-    "007" = none`, `#eval numeralText 10 " 7" = none`.
-- [ ] 4.3 Prove the stated contract as a theorem (not just `#eval`), for every
-      radix carrying `IsRadix`. Verify: `#print axioms` is
-      `[propext, Quot.sound]`-only; a mutation that makes `numeralText` fall
-      through to `toNat` breaks it.
-- [ ] 4.4 Pin 4.2/4.3 and re-derive the gate constants. Verify: `lake build`
-      green; mutating the pin list fails.
-- [ ] 4.5 Document the strict reader in `BaseN.lean` and `CHANGELOG.md`, stating
-      the difference from the lax fold as the spec's scenario states it. Verify:
-      both documents deploy the biconditional rather than restating it as prose,
-      and neither implies the lax fold was changed.
+The measured table (radix 10, from the built library — **re-run it, do not copy it**):
+
+| input   | `trimFor 10` | `toNat 10` |
+| ------- | ------------ | ---------- |
+| `"7"`   | `some [55]`  | `some 7`   |
+| `"007"` | `some [55]`  | `some 7`   |
+| `" 7"`  | `some [55]`  | `none`     |
+| `"  7"` | `some [55]`  | `none`     |
+| `""`    | `none`       | `some 0`   |
+| `"0"`   | `some [48]`  | `some 0`   |
+
+> **Derive byte vectors with `String.toList`, never by hand.** In the last session both a
+> worker and the owner mistyped one: `[32,53,55]` is `" 57"`, not `" 7"` (which is
+> `[32,55]`). That mistake made a correct README look wrong for half a session.
+
+- [ ] 4.1 Re-measure the six rows above with a probe in `../lean-basen/scratch/` using
+      `String.toList`, and confirm each against the table. Verify: all six agree, or you
+      have found a defect — in which case **STOP AND REPORT** with the disagreement.
+- [ ] 4.2 Add `isCanonical b ds := (trimFor b ds).isSome`-free form
+      (`trimFor b ds = some ds`) and `isDigitsOnly b ds` (canonical **and** no blank) to
+      `BaseN/RadixCodec.lean`, beside `trimFor`/`normF`. Verify: `#eval` shows
+      `isCanonical 10 "007" = true`, `isCanonical 10 " 7" = true`,
+      `isDigitsOnly 10 "007" = false`, `isDigitsOnly 10 " 7" = false`,
+      `isDigitsOnly 10 "7" = true`.
+- [ ] 4.3 Prove `isDigitsOnly → isCanonical` and state the equivalences (design D3). Verify:
+      `#print axioms` `[propext, Quot.sound]`-only.
+- [ ] 4.4 Add `numeralText : Nat → List UInt8 → Option Nat` using `isDigitsOnly`, and prove
+      the **`some`-form** contract:
+      `numeralText b ds = some n ↔ isDigitsOnly b ds = true ∧ toNat b ds = some n`.
+      Verify: `#print axioms` clean; a mutation making `numeralText` fall through to `toNat`
+      breaks it; `#eval numeralText 10 "007" = none`, `" 7" = none`, `"7" = some 7`,
+      `"" = none`.
+- [ ] 4.5 Pin 4.2–4.4 and re-derive the gate constants. Verify: `lake build` green.
+- [ ] 4.6 Document the two predicates in `BaseN.lean` and `CHANGELOG.md`, stating the fork
+      plainly: the quotient absorbs leading zeros and leading blanks; the strict reader's
+      narrower predicate accepts neither. Verify: neither document claims one is "stricter"
+      than the other — they are different predicates (design D3).
 
 ---
 
 ## 5. Integration and spec conformance
 
-- [ ] 5.1 Re-read each MODIFIED requirement in
-      `specs/basen/spec.md` against the live requirement in
-      `openspec/specs/basen/spec.md` and confirm every live scenario is
-      restated (the archive hazard: a MODIFIED block replaces the requirement
-      wholesale). Verify: a scenario-by-scenario count, recorded in this file,
-      showing no live scenario dropped.
-- [ ] 5.2 Run the full verification recipe in both repos and record the output.
-      Verify: `../lean-basen` `lake build` green with its gate lines; this repo
-      `openspec validate --all` (11/11); `nix build
+- [ ] 5.1 Re-read each MODIFIED requirement in `specs/basen/spec.md` against the live
+      requirement in `openspec/specs/basen/spec.md` and confirm every live scenario is
+      restated (the archive hazard: a MODIFIED block replaces the requirement wholesale).
+      Verify: a scenario-by-scenario count recorded here, showing no live scenario dropped.
+- [ ] 5.2 Run the full recipe in both repos. Verify: `../lean-basen` `lake build` green with
+      its gate lines; this repo `openspec validate --all` (12/12); `nix build
     '.#checks.aarch64-darwin.formatting'` green.
-- [ ] 5.3 Record any `codec` finding discovered while doing §1–§4 in this file
-      under a `§Findings` heading, **without acting on it**. Verify: the heading
-      exists and either names the findings or states explicitly that none arose.
+- [ ] 5.3 Record any `codec` finding found while doing §3–§4 under §Findings below,
+      **without acting on it**. Verify: the section exists and names them or says none.
 
 ## Workflow follow-up
 
-- Sync the `basen` spec delta into `openspec/specs/basen/spec.md` and verify the
-  scenario diff shows nothing dropped.
-- Archive the change, then re-run `openspec validate --all`.
+- Sync the `basen` spec delta into `openspec/specs/basen/spec.md`; verify the scenario diff
+  shows nothing dropped.
+- Archive the change; re-run `openspec validate --all`.
+
+---
+
+## §Landed
+
+### §1–§2 (2026-11-24, `../lean-basen` `2790651`, `032d019`; review fixes `7505989`, `17f35de`)
+
+**Gate: `744 = 689 + 55` theorems, `173 = 157 + 16` defs, 31 jobs.** Was `741 = 686 + 55`,
+`167 = 151 + 16`.
+
+Landed: `bitRun`/`quartetRun`/`octRun`/`digRun` (four one-line records, zero new
+mathematics) and `BaseN/RunInstances.lean` with `runInstances` (`List (String × Sigma (fun α
+=> Run α))`), `runInstances_names`, `runInstances_length` (`= 5`), `runInstances_members`.
+The preferred `Sigma` shape worked; the `List Nat` fallback was **not** used. Scope is
+**five, not seven** — Base32/64 have no `Run` (see D2).
+
+**Four findings worth carrying:**
+
+1. **The gate refused the four allowlist entries.** A `def` named in a gated theorem's
+   _type_ is "mentioned", and an allowlist entry beside a mention is the
+   reason-goes-false defect the `both` arm exists to catch. The gate decided, not the task
+   text.
+2. **`NamedRun` needs `Type 1`, not `Type`** — `Sigma (fun α => Run α)` is `Type 1`.
+3. **The three new laws are `rfl` but report `[propext, Quot.sound]`,** not "no axioms":
+   the list is over a `Sigma` whose equality relates `Codec` values. A `rfl` over a
+   structure is not the same claim as a `rfl` over a `Nat`.
+4. **`runInstances_members` cannot catch a mutation made _inside_ a `Run` value** — both
+   sides read the same constant. It catches a **substitution at a slot**, which fails at
+   term construction (`RunInstances.lean:106`), before the theorem is created. The
+   CHANGELOG originally attributed that failure to the law; corrected.
+
+**Mutations run, all four fail the build, none committed:** delete `("oct", …)` → caught by
+`_names`, `_length` and the `decide` on the index bound; rename `"oct"` → `"bogus"` →
+`_names` only; substitute `hexRun` → `bitRun` at index 4 → term construction; asserted
+length `5` → `6` → `_length`.
+
+**Review fixes (`7505989`, `17f35de`) — four prose defects, no code defect:**
+
+- `Axioms.lean:61` said "693 blocks against 676 `gatedNames`, the six extra are `eq_def` for
+  `digitTail`, `isDigits`, `strip`, `varintRun` and `natGroups`". Real: **696 vs 689, seven
+  extras** = 3 `Codec.*` + 4 in-namespace `eq_def` (`digitTail`, `isDigits`, `strip`,
+  **`varintPass`**). `varintRun.eq_def`/`natGroups.eq_def` are allowlist-only and carry **no
+  block**.
+- `Axioms.lean:52` claimed a "sixth axiom-free `#print` block for `varintRun.eq_def`". No
+  such block exists.
+- The allowlist header row said **54** against an asserted **55** (stale since before §1;
+  `git show HEAD~2` proves it) and the decomposition said `eq_def ×16` where the list has
+  **17**. Now `46 suffix-dropped + 9 hand-reviewed = 55`.
+- `BaseN.lean` gave "different shape" as why Base32/64 lack a `Run`. `#check` refutes it:
+  `decodeFullB64 : {n} → Bytes n → Option (List UInt8)` has the _same_ argument shape as
+  `Run.decodeFull`'s tail. The honest ground is the **codomain** (see D2).
+
+### §3 / §4 — why they stopped, and what resolved them
+
+Both hit a STOP condition, correctly, and **neither was an owner decision**:
+
+- **§3** — design D2 chose a `Run`-shaped value and forbade editing `Common.Run`. Measured:
+  the two are incompatible. Resolved in **D2** (revised): `RunThenTail`, shape (a).
+- **§4** — design D3's biconditional is false on `"007"`. Resolved in **D3** (revised):
+  two named predicates, contract in the `some`-form.
+
+Two claims from the §3/§4 session were **checked and refuted** before acting on them:
+`trimFor 10 "007"` **does** collapse to `[55]` (the session said it did not), and
+`trimFor_none_toNat_none` lives in `RadixCodec.lean:1880`, **not** in `RadixTie.lean` (so no
+import cycle exists).
+
+## §Findings
+
+_(empty — append here, do not act on it)_
