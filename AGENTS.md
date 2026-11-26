@@ -2,55 +2,71 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: `basen-consumer-surface` is OPEN — start at `tasks.md` §3.1
+> ## START HERE: `basen-consumer-surface` is **COMPLETE (16/16)** — next action is SYNC + ARCHIVE
 >
 > **Run `openspec list --json` first; it is the authority. This block is the pointer.**
 >
 > ```
 > openspec/changes/basen-consumer-surface/
->   tasks.md      <- the first section is a NEXT-SESSION banner; read it
->   design.md     <- D2 and D3 were REVISED 2026-11-24 by measurement; the older
->                    versions are FALSE. D2/D3 win over any older text.
->   specs/basen/  <- the delta
+>   tasks.md      <- top banner is the NEXT-SESSION plan; read it first
+>   design.md     <- D2 and D3, both RESOLVED by measurement. Settled; do not re-open.
+>   specs/basen/  <- the delta to sync
 > ```
 >
-> ### State at 2026-11-24
+> ### State at 2026-11-24 (end of session)
 >
-> |                |                                                                                                        |
-> | -------------- | ------------------------------------------------------------------------------------------------------ |
-> | **§1–§2**      | ✅ **DONE**, committed in `../lean-basen` `2790651`, `032d019`, plus review fixes `7505989`, `17f35de` |
-> | **§3**         | **next.** Start at **§3.1** — copy `../lean-basen/scratch/es-3.1-runthen-tail-rfl.lean`                |
-> | **§4**         | after §3. Independent of it. Start at **§4.1** — re-measure six rows                                   |
-> | **§5**         | integration + spec conformance, last                                                                   |
-> | **gate**       | `basen` `744 = 689 + 55` theorems, `173 = 157 + 16` defs, 31 jobs                                      |
-> | **open tasks** | 16                                                                                                     |
+> |                 |                                                                                      |
+> | --------------- | ------------------------------------------------------------------------------------ |
+> | **§1–§2**       | ✅ landed in `../lean-basen` `2790651`, `032d019`; review fixes `7505989`, `17f35de` |
+> | **§3**          | ✅ landed in `../lean-basen` `0343787`, `029a077`, `26fe006`, `bdea948`              |
+> | **§4**          | ✅ landed in `../lean-basen` `d1fd3dd`, `db8bf7a`                                    |
+> | **§5**          | ✅ verified: 0 live scenarios dropped, `validate --all` 12/12, format gate green     |
+> | **next action** | **sync the delta, then archive.** No code task remains.                              |
+> | **gate**        | `basen` **`764 = 704 + 60`** theorems, **`187 = 169 + 18`** defs, 31 jobs            |
+> | **`codec`**     | **untouched** — 15 jobs, `git diff HEAD -- Codec/` empty                             |
+>
+> ### The next session's job, in order
+>
+> 1. **Sync** the delta into `openspec/specs/basen/spec.md`. **Re-run the scenario diff first**
+>    — three requirements are MODIFIED and a MODIFIED block replaces the live block wholesale,
+>    so a dropped scenario is silent. §5.1 below `tasks.md` has the script and the count it
+>    returned at landing (**0 dropped**, live-to-delta per requirement: 4→6, 2→3, 4→5).
+> 2. **Archive** (`/opsx-archive`), then `openspec validate --all`.
+> 3. **Then** the next change is an owner decision. Do not start it from this block.
 >
 > ### The three things that will waste the next session
 >
-> **1. Do not re-decide D2.** The plan originally chose a `Run`-shaped value for the padded
-> pair. It is **falsified by the types**: `Run (List UInt8)` has
-> `decodeFull : Option (List (List UInt8))` — a list of blocks — while every base's
-> committed decoder returns `Option (List UInt8)`. The decision is `RunThenTail`, shape (a),
-> with `elem`/`step`/`tail`/`htail`/`arity` **flattened** (a nested `Run` field does not
-> reduce under `rfl`). Both `rfl` proofs already exist in `scratch/`. **This package has
-> already answered "must every run shape be a `Run`?" with no** — `varintRun` is
-> deliberately not one, and an archived design records the plan that said otherwise as an
-> error.
+> **1. Do not re-decide D2.** The padded pair gets a `RunThenTail`, **not** a `Run`, and the
+> reason is the **codomain**: `Run.decodeFull` over a `List UInt8` element returns
+> `Option (List (List UInt8))` — a list of blocks — while every base returns
+> `Option (List UInt8)`. Fields are **flattened** (`elem`/`step`/`tail`/`htail`/`arity`); a
+> nested `blocks : Run α` field does not reduce under `rfl`, and a structure _extending_
+> `Run` inherits the projection unchanged. Both equality laws are `intro n s; rfl`.
 >
-> **2. Do not re-decide D3, and do not trust a hand-written byte vector.** The original
-> contract `numeralText b ds = toNat b ds ↔ trimFor b ds = some ds` is **false on `"007"`**
-> (`trimFor 10 "007" = some [55]`, `toNat 10 "007" = some 7`). The contract is the
-> **`some`-form** over two named predicates (`isCanonical`, `isDigitsOnly`). In one session
-> both a subagent and the owner mistyped a literal: `[32,53,55]` is `" 57"`, not `" 7"`
-> (`[32,55]`) — that mistake made a correct `README.md:1017` look wrong. **Derive byte
-> vectors with `String.toList`.**
+> **2. Do not re-decide D3, and remember the answer was already in this repo.** The contract
+> is the **`some`-form** over two named predicates (`isCanonical`, `isDigitsOnly`); the
+> original biconditional is false on `"007"`. **And `isCanonical 10 "007"` is `false`** — a
+> canonical representative is a _fixed point_ of `trimFor`, and `"007"`/`" 7"` collapse _to_
+> the canonical form rather than being it. `README.md`'s `[S7]` and the live spec's "Three
+> spellings are one value" scenario both say so. The previous session stopped twice to ask
+> about this; **do not** — grep the repo's own authority documents first.
 >
-> **3. Every number you write comes from a command you ran.** The §1–§2 session produced
-> four prose defects and zero code defects: a stale count (693/676 where the truth was
-> 696/689), an arithmetic claim that did not close ("six extra" for a delta of seven), a
-> `#print axioms` block that did not exist, and a "different shape" reason that `#check`
-> refutes. All four were fixed in `17f35de`. This repo's recorded failure mode is not a
-> false theorem — it is a true theorem beside a false sentence.
+> **3. Every number you write comes from a command you ran, and derive byte vectors with
+> `String.toList`.** `[32,53,55]` is `" 57"`, not `" 7"` (`[32,55]`). The failure mode this
+> repo records is not a false theorem — it is a true theorem beside a false sentence.
+>
+> ### What `$3`/`$4` established, stated once so it is not re-derived
+>
+> - **`RunThenTail.encode` is the block layer**, as `Run.encode` is; there is no `rel`
+>   counterpart and none is claimed (recorded in `tasks.md` §Landed).
+> - **`Perm` on a `List` leaks `Classical.choice` under `decide`** — that is why
+>   `allInstances_cover` is an equality against the literal. The generic row is in the
+>   `lean` skill's §2b leak catalogue.
+> - **Two enumerated lists need a cross-list law.** Deleting the `b32` entry leaves the
+>   padded list's `_members` true; only `allInstances_cover` and the `_length` literal refuse.
+> - **A `Bool`-valued predicate is how you make an `Option`/`match`-shaped `Prop` decidable:**
+>   `isCanonical 10 […] = false` closes by `decide` where `trimFor 10 […] = some […]` does not.
+>   Generic version in the `lean` skill §5b; do not reach for `native_decide`.
 >
 > ### After this change
 >
@@ -797,17 +813,19 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 **Do not record status here — compute it.** The ledger is the source of truth:
 
-| Question                       | Authoritative file                                                               |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **`basen-consumer-surface` is open**    |
-| Open changes + task counts     | `nix develop --command openspec list --json`                                     |
-| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                  |
-| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`) |
-| Lessons (not direction)        | `openspec/lean-notes.md`                                                         |
+| Question                       | Authoritative file                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| **What is the task right now** | whatever `openspec list --json` reports; **`basen-consumer-surface` is complete, next: sync + archive** |
+| Open changes + task counts     | `nix develop --command openspec list --json`                                                            |
+| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                                         |
+| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`)                        |
+| Lessons (not direction)        | `openspec/lean-notes.md`                                                                                |
 
-**One change is open as of 2026-11-24: `basen-consumer-surface`** — pointer at the top of
-this file, §1–§2 landed, next task §3.1. Everything below that change's section is archived
-history.
+**One change is open as of 2026-11-24: `basen-consumer-surface`, at 16/16 tasks — `status:
+"complete"`.** Its §1–§5 are all landed and verified; **no code task remains**, and the
+next action is the Workflow follow-up: **sync the delta, then archive.** Pointer and the
+full next-session plan are at the top of this file; the ordered steps are also in that
+change's `tasks.md` banner. Everything below that change's section is archived history.
 `codec-decodeone-completeness` **archived 2026-11-24** (18/18) as
 `openspec/changes/archive/2026-11-24-codec-decodeone-completeness/`, `+1 / ~0 / -0` at
 sync (one ADDED `codec` requirement, four scenarios, nothing dropped). It closed
@@ -1615,19 +1633,22 @@ and its pattern list, by `codec-audit-round-five` §1). This block was **`six` l
 asserted output is a number, and it drifts exactly like a hand-written one:
 
 ```
-info: basen axiom gate: 0 definitions dropped by the name classifier, all reason-recorded (44 listed)
+info: basen axiom gate: 0 definitions dropped by the name classifier, all reason-recorded (52 listed)
 info: basen axiom gate: 10 def-name patterns, each matching a recorded declaration
-info: basen axiom gate: 484 pinned + 49 allowlisted = 533 of 533 public theorems (0 explicit exclusion(s))
-info: basen axiom gate: 533 public theorems partitioned, 484 pinned and 49 allowlisted
-info: basen axiom gate: header numbers verified (533 = 484 + 49); prose paragraph says 487 pins = 484 BaseN + 3 Codec
-info: basen axiom gate: 145 public definitions covered, 130 mentioned and 15 allowlisted (mention proxy)
+info: basen axiom gate: 704 pinned + 60 allowlisted = 764 of 764 public theorems (0 explicit exclusion(s))
+info: basen axiom gate: 764 public theorems partitioned, 704 pinned and 60 allowlisted
+info: basen axiom gate: header numbers verified (764 = 704 + 60); prose paragraph says 707 pins = 704 BaseN + 3 Codec
+info: basen axiom gate: 187 public definitions covered, 169 mentioned and 18 allowlisted (mention proxy)
 info: basen axiom gate: native_decide stated count verified (12 uses in Bench.lean, all bench-lane, none in the gate)
-info: basen axiom gate: stated footprints verified against the environment (46 claim site(s))
+info: basen axiom gate: stated footprints verified against the environment (45 claim site(s))
+Build completed successfully (31 jobs).
 ```
 
-**Quote the gate, never this block** — it is pasted from a green model at `9a02f89` and
-`basen` has no `checks.gate-lines` equivalent to regenerate it (that guard exists in
-`lean-codec` only).
+**Quote the gate, never this block** — the numbers above are pasted from the
+`basen-consumer-surface` §4 landing commit (`../lean-basen` `d1fd3dd`) and `basen` has no
+`checks.gate-lines` equivalent to regenerate them (that guard exists in `lean-codec` only).
+They read `533 = 484 + 49` / `145 = 130 + 15` for a long time before that session; treat
+any figure here as a snapshot and re-run `lake build` for the current one.
 
 So a new `BaseN` law fails the build until it is pinned, and a stale pin fails too.
 Two traps, both hit in §1.0: a probe theorem must be **inside** `namespace BaseN.*`
