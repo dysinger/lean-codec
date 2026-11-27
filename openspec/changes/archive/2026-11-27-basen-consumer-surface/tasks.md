@@ -1,22 +1,25 @@
 # Tasks
 
-> ## ✅ ALL 16 TASKS DONE — this change is COMPLETE and awaits archive
+> ## ✅ ALL 16 TASKS DONE, SPEC SYNCED, ARCHIVED
 >
 > **`openspec list --json` reports `status: "complete"`, 16/16.** §1–§2, §3 and §4 are
-> landed in `../lean-basen`; §5 is verified. **There is no next task in this change.**
+> landed in `../lean-basen`; §5 is verified; **the spec delta is synced** (see
+> "Sync" below) and the change is **archived**. There is no open work in it.
 >
-> **The next action is the Workflow follow-up at the bottom of this file**, in this order:
+> **The sync, measured (2026-11-24, this repo `36488a1`).** The scenario diff was re-run
+> on the live spec **before** writing: `4 -> 6`, `2 -> 3`, `4 -> 5` with **0 live scenarios
+> dropped** across the three MODIFIED requirements, plus one ADDED with 3 scenarios. After
+> the merge `spec/basen` is **19 requirements / 75 scenarios**, every delta requirement and
+> scenario present, and `git diff -U0` on the main spec is **120 insertions, 0 deletions**.
+> `openspec validate --all` **12 passed, 0 failed**; `checks.…formatting` green.
 >
-> 1. **Sync the `basen` spec delta** into `openspec/specs/basen/spec.md`. Before doing it,
->    re-check the archive hazard: three requirements are MODIFIED (each replaces the live
->    requirement wholesale) and one is ADDED. **Re-run the scenario diff** — §5.1's script
->    is in §"§5.1 — scenario conformance, counted" below and returned **0 live scenarios
->    dropped across all three MODIFIED requirements** at landing. If the live spec has
->    moved since, re-count; do not assume.
-> 2. **Archive** with the archive skill, then re-run `openspec validate --all` (12/12 at
->    landing).
-> 3. **Then** the next change is an owner decision — see `AGENTS.md`'s "After this change"
->    section. Do not start `lean-ip`/`lean-text` before this archives.
+> **One defect the sync introduced and validate caught**: carrying the delta's
+> `## ADDED Requirements` header into the main spec puts every later requirement outside
+> `## Requirements`, where validate/list/archive cannot see it. Removed in the same commit.
+> Carry this one: a merge script that copies whole blocks will copy section headers too.
+>
+> **The next change is an owner decision** — see `AGENTS.md`'s "After this change" section.
+> Do not start `lean-ip`/`lean-text` from this file.
 >
 > ### What landed, so you do not re-derive it
 >
@@ -180,16 +183,22 @@ The measured table (radix 10, from the built library — **re-run it, do not cop
 - [x] 5.3 Record any `codec` finding found while doing §3–§4 under §Findings below,
       **without acting on it**. Verify: the section exists and names them or says none.
 
-## Workflow follow-up — **this is the next action**
+## Workflow follow-up — ✅ SYNCED, THEN ARCHIVED
 
-See the top banner for the ordered steps and the measured numbers. In short:
+**Done 2026-11-24, this repo `36488a1`.** Both steps below were run against the live spec
+as it stood, not against the §5.1 landing text.
 
-- Sync the `basen` spec delta into `openspec/specs/basen/spec.md`; **re-run the scenario diff**
-  (script in §5.1 below) and verify nothing dropped. Three MODIFIED requirements replace
-  their live block wholesale — the archive hazard — so this is a re-count, not an assumption.
-- Archive the change (`/opsx-archive`); re-run `openspec validate --all` (12/12 at landing).
-- **Then** the next change is an owner decision. `AGENTS.md`'s "After this change" names the
-  candidates (`lean-ip`, `lean-text`, a varint layer) and the reason not to start them early.
+- Sync: delta merged into `openspec/specs/basen/spec.md`. Diff re-run before writing →
+  `4 -> 6`, `2 -> 3`, `4 -> 5`, **0 dropped**; ADDED requirement `3` scenarios. After:
+  `19 requirements / 75 scenarios`, `120 insertions, 0 deletions`, `validate --all`
+  **12/12**, formatting green.
+- Archive: `/opsx-archive`, after which `openspec validate --all` was re-run.
+
+**The step that is easy to get wrong**, measured here: a merge that copies whole
+requirement blocks copies the delta's `## ADDED Requirements` section header with the last
+block, and every requirement after it then sits outside `## Requirements` — invisible to
+`validate`, `list` and `archive`. `validate --all` caught it (1 failed); it is not a
+warning.
 
 ---
 
