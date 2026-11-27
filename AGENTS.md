@@ -2,63 +2,58 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: `basen-consumer-surface` is **COMPLETE (16/16)** — next action is SYNC + ARCHIVE
+> ## START HERE: no open change — next work is an **owner decision**
 >
 > **Run `openspec list --json` first; it is the authority. This block is the pointer.**
 >
-> ```
-> openspec/changes/basen-consumer-surface/
->   tasks.md      <- top banner is the NEXT-SESSION plan; read it first
->   design.md     <- D2 and D3, both RESOLVED by measurement. Settled; do not re-open.
->   specs/basen/  <- the delta to sync
-> ```
+> ### State at 2026-11-27 (end of session)
 >
-> ### State at 2026-11-24 (end of session)
+> |                  |                                                                   |
+> | ---------------- | ----------------------------------------------------------------- |
+> | **open changes** | **none** — `openspec list --json` reports `changes: []`           |
+> | **validate**     | `openspec validate --all` **11 passed, 0 failed**                 |
+> | **last change**  | `basen-consumer-surface` **archived** (16/16), specs synced first |
+> | **next action**  | an owner decision. This block names none and does not guess one.  |
 >
-> |                 |                                                                                      |
-> | --------------- | ------------------------------------------------------------------------------------ |
-> | **§1–§2**       | ✅ landed in `../lean-basen` `2790651`, `032d019`; review fixes `7505989`, `17f35de` |
-> | **§3**          | ✅ landed in `../lean-basen` `0343787`, `029a077`, `26fe006`, `bdea948`              |
-> | **§4**          | ✅ landed in `../lean-basen` `d1fd3dd`, `db8bf7a`                                    |
-> | **§5**          | ✅ verified: 0 live scenarios dropped, `validate --all` 12/12, format gate green     |
-> | **next action** | **sync the delta, then archive.** No code task remains.                              |
-> | **gate**        | `basen` **`764 = 704 + 60`** theorems, **`187 = 169 + 18`** defs, 31 jobs            |
-> | **`codec`**     | **untouched** — 15 jobs, `git diff HEAD -- Codec/` empty                             |
+> `basen-consumer-surface` is archived as
+> `openspec/changes/archive/2026-11-27-basen-consumer-surface/`. Its delta was **synced
+> before archiving** (this repo `36488a1`), which is why `openspec archive` reported
+> `specsUpdated: false` — nothing was left to apply. `spec/basen` is 19 requirements /
+> 75 scenarios; the merge was **120 insertions, 0 deletions**.
 >
-> ### The next session's job, in order
+> ### The one thing the sync taught, because it will happen again
 >
-> 1. **Sync** the delta into `openspec/specs/basen/spec.md`. **Re-run the scenario diff first**
->    — three requirements are MODIFIED and a MODIFIED block replaces the live block wholesale,
->    so a dropped scenario is silent. §5.1 below `tasks.md` has the script and the count it
->    returned at landing (**0 dropped**, live-to-delta per requirement: 4→6, 2→3, 4→5).
-> 2. **Archive** (`/opsx-archive`), then `openspec validate --all`.
-> 3. **Then** the next change is an owner decision. Do not start it from this block.
+> **A merge that copies whole requirement blocks copies the delta's section header with
+> the last block.** The delta's `## ADDED Requirements` line landed in the main spec, and
+> every requirement after it sat outside `## Requirements` — invisible to `validate`,
+> `list` and `archive`. `openspec validate --all` caught it as a **failure**, not a
+> warning (1 failed). Re-run validate after every hand-driven sync, not only after archive.
 >
-> ### The three things that will waste the next session
+> ### What `basen-consumer-surface` established — do not re-derive
 >
-> **1. Do not re-decide D2.** The padded pair gets a `RunThenTail`, **not** a `Run`, and the
-> reason is the **codomain**: `Run.decodeFull` over a `List UInt8` element returns
+> **1. D2 is settled by the types.** The padded pair gets a `RunThenTail`, **not** a `Run`,
+> and the reason is the **codomain**: `Run.decodeFull` over a `List UInt8` element returns
 > `Option (List (List UInt8))` — a list of blocks — while every base returns
 > `Option (List UInt8)`. Fields are **flattened** (`elem`/`step`/`tail`/`htail`/`arity`); a
 > nested `blocks : Run α` field does not reduce under `rfl`, and a structure _extending_
 > `Run` inherits the projection unchanged. Both equality laws are `intro n s; rfl`.
 >
-> **2. Do not re-decide D3, and remember the answer was already in this repo.** The contract
-> is the **`some`-form** over two named predicates (`isCanonical`, `isDigitsOnly`); the
-> original biconditional is false on `"007"`. **And `isCanonical 10 "007"` is `false`** — a
-> canonical representative is a _fixed point_ of `trimFor`, and `"007"`/`" 7"` collapse _to_
-> the canonical form rather than being it. `README.md`'s `[S7]` and the live spec's "Three
-> spellings are one value" scenario both say so. The previous session stopped twice to ask
-> about this; **do not** — grep the repo's own authority documents first.
+> **2. D3 is settled, and the answer was already in this repo.** The contract is the
+> **`some`-form** over two named predicates (`isCanonical`, `isDigitsOnly`); the original
+> biconditional is false on `"007"`. **`isCanonical 10 "007"` is `false`** — a canonical
+> representative is a _fixed point_ of `trimFor`, and `"007"`/`" 7"` collapse _to_ the
+> canonical form rather than being it. `README.md`'s `[S7]` and the live spec's "Three
+> spellings are one value" scenario both say so. A session stopped twice to ask about
+> this; **do not** — grep the repo's own authority documents first.
 >
 > **3. Every number you write comes from a command you ran, and derive byte vectors with
 > `String.toList`.** `[32,53,55]` is `" 57"`, not `" 7"` (`[32,55]`). The failure mode this
 > repo records is not a false theorem — it is a true theorem beside a false sentence.
 >
-> ### What §3/§4 established, stated once so it is not re-derived
+> **4. The findings that are reusable beyond this change:**
 >
 > - **`RunThenTail.encode` is the block layer**, as `Run.encode` is; there is no `rel`
->   counterpart and none is claimed (recorded in `tasks.md` §Landed).
+>   counterpart and none is claimed.
 > - **`Perm` on a `List` leaks `Classical.choice` under `decide`** — that is why
 >   `allInstances_cover` is an equality against the literal. The generic row is in the
 >   `lean` skill's §2b leak catalogue.
@@ -72,12 +67,16 @@ Guidance for AI coding agents working in this repository.
 >
 > The downstream libraries are **`lean-ip`** (RFC 3986/4291) and **`lean-text`** (UTF-8),
 > then a varint/protobuf layer. None exists yet; `../lean-*` is `lean-codec`, `lean-basen`,
-> `lean-nix-flake-template` and nothing else. **Do not start them before this change
-> archives.** Measured reason: the last downstream port (`lean-basen`, 2026-10-18) was
-> followed by **26 more `codec` changes** — the interface gap has to close first.
+> `lean-nix-flake-template` and nothing else. `basen-consumer-surface` exists precisely to
+> close the interface gap those consumers would otherwise hit, and it has now landed and
+> archived — so the precondition this repo set for starting them is **met**. **Which one to
+> start, and whether to start one at all, is an owner decision; this block does not name
+> one.** Measured reason for care: the last downstream port (`lean-basen`, 2026-10-18) was
+> followed by **26 more `codec` changes**.
 >
-> **Deliberately out of scope here** and not to be added back: a probe of `takeWhile` vs
-> UTF-8, or of `alt` vs an IPv6 grammar. Those belong to the consumer that hits them.
+> **Deliberately out of scope in `basen-consumer-surface`** and not to be added back: a
+> probe of `takeWhile` vs UTF-8, or of `alt` vs an IPv6 grammar. Those belong to the
+> consumer that hits them.
 >
 > ---
 >
@@ -813,19 +812,30 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 **Do not record status here — compute it.** The ledger is the source of truth:
 
-| Question                       | Authoritative file                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **`basen-consumer-surface` is complete, next: sync + archive** |
-| Open changes + task counts     | `nix develop --command openspec list --json`                                                            |
-| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                                         |
-| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`)                        |
-| Lessons (not direction)        | `openspec/lean-notes.md`                                                                                |
+| Question                       | Authoritative file                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------- |
+| **What is the task right now** | whatever `openspec list --json` reports; **`changes: []` — an owner decision**   |
+| Open changes + task counts     | `nix develop --command openspec list --json`                                     |
+| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                  |
+| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`) |
+| Lessons (not direction)        | `openspec/lean-notes.md`                                                         |
 
-**One change is open as of 2026-11-24: `basen-consumer-surface`, at 16/16 tasks — `status:
-"complete"`.** Its §1–§5 are all landed and verified; **no code task remains**, and the
-next action is the Workflow follow-up: **sync the delta, then archive.** Pointer and the
-full next-session plan are at the top of this file; the ordered steps are also in that
-change's `tasks.md` banner. Everything below that change's section is archived history.
+**No change is open as of 2026-11-27** — `openspec list --json` reports `changes: []` and
+`openspec validate --all` is **11 passed, 0 failed**. The next work is an **owner
+decision**; the top of this file names the candidates (`lean-ip`, `lean-text`, a varint
+layer) and refuses to pick one.
+
+`basen-consumer-surface` **archived 2026-11-27** (16/16) as
+`openspec/changes/archive/2026-11-27-basen-consumer-surface/`, **synced before archiving**
+(this repo `36488a1`) — which is why `openspec archive` reported `specsUpdated: false` with
+every operation count zero. At sync the scenario diff was re-run on the live spec first:
+`4 → 6`, `2 → 3`, `4 → 5`, **0 live scenarios dropped**, plus one ADDED requirement with 3
+scenarios. Post-merge `spec/basen` is 19 requirements / 75 scenarios and the spec diff is
+**120 insertions, 0 deletions**. What it landed: five `Run` values, the padded pair's
+`RunThenTail` with both equality laws `intro n s; rfl`, two asserted enumerations plus a
+cross-list law, and the strict numeral reader (`isCanonical`/`isDigitsOnly`/`numeralText`)
+with its `some`-form contract. `codec` was untouched — 15 jobs before and after.
+
 `codec-decodeone-completeness` **archived 2026-11-24** (18/18) as
 `openspec/changes/archive/2026-11-24-codec-decodeone-completeness/`, `+1 / ~0 / -0` at
 sync (one ADDED `codec` requirement, four scenarios, nothing dropped). It closed
