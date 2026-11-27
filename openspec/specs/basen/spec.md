@@ -56,6 +56,24 @@ base32/64 composition is legitimately exposed as `decodeFullB{32,64}`/
 `encodeB{32,64}` over the `Bytes n` substrate, and those are the value's own
 entry points, not a parallel bespoke implementation.
 
+**Every base SHALL expose its whole-input decoder as a named value, in one of
+two shapes chosen by the base's own structure.** The five fixed-width bases
+(2/4/8/10/16) SHALL each expose a `Run` value (`BaseN.Common.Run`, polymorphic in
+its element type) bundling the element description with its productivity
+witness; `Run.decodeFull` is their whole-input decoder and is one call for all
+five. The two padded bases (32/64) SHALL each expose a `RunThenTail` value
+carrying the full-block element, its witness, the terminal tail, its witness and
+the tail's arity bound; its decoder is the block-run-plus-tail composition.
+
+**The two shapes are not interchangeable and the distinction is a fact about the
+types, not a preference.** A `Run` over a `List UInt8` element has whole-input
+decoder type `Option (List (List UInt8))` — a list of blocks — whereas every base's
+committed whole-input decoder returns `Option (List UInt8)`. Exposing the padded
+pair as a `Run` would therefore either return the wrong type or require overriding
+the inherited decoder, encoder and relation. The padded pair's `RunThenTail`
+decoder SHALL be proved **equal as a function** to the committed
+`decodeFullB32`/`decodeFullB64`.
+
 #### Scenario: Base16/32/64 are Codec values
 
 - **WHEN** a consumer uses base16/32/64
@@ -90,6 +108,25 @@ entry points, not a parallel bespoke implementation.
   characterization `decodeFullB{64,32}_char_via_type`, whose right-hand side
   quantifies only over canonical `B32`/`B64` values — and the terminal-tail shape
   of those values has no constructor that can carry trailing data.
+
+#### Scenario: The five fixed-width bases share one call
+
+- **WHEN** a consumer holds any of `bitRun`, `quartetRun`, `octRun`, `digRun`,
+  `hexRun`
+- **THEN** `Run.decodeFull` applies to each at the same type and argument shape,
+  with no per-base adapter, no hand-assembled `{ elem := …, step := … }` record,
+  and no case analysis on which base is held. The result type is
+  `Option (List UInt8)` in all five cases.
+
+#### Scenario: The padded pair's entry names the base and nothing else
+
+- **WHEN** a consumer holds `b32ThenTail` or `b64ThenTail`
+- **THEN** one call that names the base and a `Bytes n` decodes it, passing
+  neither the block element, nor the block's witness, nor the tail, nor the arity
+  bound. The call is **not** `Run.decodeFull` — the two shapes are distinct types
+  — and its decoder is **proved equal as a function** to the committed
+  `decodeFullB32`/`decodeFullB64`, so a consumer cannot be reading a second
+  implementation that drifts from the one the rejection laws are stated over.
 
 ### Requirement: A decoder rejects malformed input
 
@@ -490,6 +527,16 @@ base8 SHALL be three octal digits per byte, and base2/base4/base10 SHALL be
 defined by this package's own spec (bit/quartet digit math, and decimal digit
 math respectively).
 
+The seven SHALL be enumerable from **one source**, so that a base without its
+whole-input value is a build failure rather than a shorter list. Because the package
+carries **two** run shapes (`Run` for the five fixed-width bases, `RunThenTail` for the
+padded pair — see the requirement above), the enumeration is **two** `List`s, each with
+an asserted length and asserted membership in the form `RadixTie.radixInstances` already
+uses for the seven radix witnesses, **plus a cross-list assertion** that the two name
+lists are disjoint and together name exactly the seven bases. A single list over both
+shapes is not used: a sum type would let a `Run` value occupy a `RunThenTail` slot or
+vice versa, and neither membership law would see it.
+
 #### Scenario: All seven bases are present
 
 - **WHEN** a consumer imports `BaseN`
@@ -501,6 +548,17 @@ math respectively).
 - **WHEN** base16, base32, or base64 encode a byte string
 - **THEN** the output uses the RFC 4648 alphabet (base16 `0-9A-F`; base32
   `A-Z2-7`; base64 `A-Za-z0-9+/`) with the RFC's padding rules.
+
+#### Scenario: The run-value enumeration cannot silently shrink
+
+- **WHEN** the package's run-value enumerations are read
+- **THEN** the five fixed-width bases are named in one asserted list (length 5,
+  membership by name and by value) and the padded pair in a second (length 2, likewise),
+  and a **cross-list** assertion shows the two name lists are disjoint and together are
+  exactly the seven bases. So deleting an entry from either list, adding a base without
+  one, or listing a base in both fails the build instead of producing a shorter or a
+  double-counted enumeration. The assertion is the same shape the seven radix witnesses
+  already carry, plus the one cross-list law the two-list split needs.
 
 ### Requirement: Every base satisfies a roundtrip law
 
@@ -646,6 +704,18 @@ trailing ones are not.
 The canonical digits SHALL be minimal: no leading zeros, and zero itself spelled by the
 radix's own single zero digit rather than by the empty sequence or by a padded form.
 
+**The layer SHALL also expose the rejecting reading as a first-class object.** A consumer
+whose input is a **strict** numeral — one where a leading zero is not information-free
+variation but a distinct, forbidden spelling (RFC 3986 forbids a leading zero in an IPv4
+octet) — SHALL have an entry point that rejects the non-canonical spelling rather than
+absorbing it. The object's contract is a biconditional **stated over an explicit `some`**: it
+yields `some n` exactly when the input is a strict numeral — already the canonical form and
+spelled from the alphabet only — **and** the lax fold yields `n`; and `none` otherwise. An
+`isSome`-shaped statement does not satisfy this, because both sides being `none` would
+satisfy it without saying which number is produced. The lax fold and the quotient law are
+unchanged; the strict reader is added beside them, because folding the two into one
+operation would make the lax path reject input it must accept.
+
 #### Scenario: Three spellings are one value
 
 - **WHEN** the same number is presented as its canonical numeral (`"7"`), with leading zeros
@@ -674,6 +744,23 @@ radix's own single zero digit rather than by the empty sequence or by a padded f
   the law's `iff` has one image to work with rather than three. Stated as the effect because
   a sentence forbidding the raw-syntax form would be a rule about how to write the code,
   which is not observable behaviour.
+
+#### Scenario: The strict reader and the quotient are two different predicates
+
+- **WHEN** the strict reader is applied to `"7"`, `"007"` and `" 7"` at radix 10
+- **THEN** it returns `some 7` only for `"7"`. `"007"` is rejected because the quotient
+  **collapses** it to `"7"` — leading zeros are information-free variation, so `"007"`
+  reaches the canonical form rather than being it — and `" 7"` is rejected because its
+  spelling contains a blank. The normaliser `trimFor` accepts both `"007"` and `" 7"`
+  (it maps each to `some "7"`); the strict reader accepts neither.
+
+  The relation between the two predicates SHALL be a **proved one-directional
+  implication** (`isDigitsOnly → isCanonical`), **not an equivalence** — a converse would
+  be false, because the predicates answer different questions: `isCanonical` asks "is
+  this the quotient's representative?", `isDigitsOnly` asks "is it the representative,
+  spelled from the alphabet only?". Neither is stricter than the other. The reader's
+  contract SHALL be stated over an explicit `some`: it yields `some n` exactly when
+  `isDigitsOnly` holds **and** the lax fold yields `n`.
 
 ### Requirement: The block isomorphisms are tied to the generic fold
 
@@ -980,3 +1067,36 @@ length SHALL be proved positive, so a stream loop built on it terminates.
   where the same two give `128` and `1`. The two folds agree whenever the group list is
   palindromic, so an all-equal-group witness would prove the opposite of the claim — and a
   row that labels a byte list with another byte list's group list would prove nothing.
+
+### Requirement: A base's whole-input decoder is reachable without assembling its witness
+
+A `basen` base SHALL be decodable whole-input by a call that names the base and nothing
+else. The consumer SHALL NOT be required to pass an element description, a productivity
+witness, a block/tail split, or the terminal-tail `Codec` — those are properties of the base
+and SHALL live in the base's own value.
+
+This is an **interface** requirement, not a mathematical one: the underlying decoder is the
+same function either way. The requirement SHALL NOT be satisfied by a dispatcher on a
+runtime radix index — there remains no `Base` inductive and no `encode (b : Base)` /
+`decode (b : Base)`.
+
+#### Scenario: A consumer holds a base, not its parts
+
+- **WHEN** a consumer decodes a byte string with base64
+- **THEN** it applies the decoder to a single base64 value and a `Bytes n`, and passes
+  neither the block element nor the tail element nor the block's productivity witness. The
+  padded bases' block/tail composition and its `≤ 1` tail commitment stay inside that value.
+
+#### Scenario: The padded entry is the committed decoder, not a twin
+
+- **WHEN** the padded entry's decoder is compared with the committed whole-input decoder
+- **THEN** they are **equal as functions**, established by a proved equation, so a consumer
+  cannot be reading a second implementation that drifts from the one the rejection laws are
+  stated over.
+
+#### Scenario: No radix index appears
+
+- **WHEN** the entry points are enumerated
+- **THEN** each takes the base's own value as an argument; none takes a `Nat` radix, a
+  `Base` constructor, or any other runtime index. A consumer selects a base by holding a
+  different value, exactly as it does today.
