@@ -1,0 +1,135 @@
+diff --git a/README.md b/README.md
+index 9c048fa..5b5e09b 100644
+--- a/README.md
++++ b/README.md
+@@ -1869,7 +1869,9 @@ medians.** Taking the per-step medians above and forming all four same-run quoti
+ **Stated so the number is checkable, and because the two methods disagree.** Deriving
+ the same interval from the **full cell range** (all six cells of each row, min and max
+ included: floor `2.39–2.76`, decode `26.34–28.39`) gives **9.54–11.87×** — a strictly
+-wider interval. AGENTS.md's rule is that when the median-derived and
++wider interval, and the maximum is the _cross-run_ pair `28.39 / 2.39` (run 1's decode
++max over run 2's floor min), not a cell of either single run.
++AGENTS.md's rule is that when the median-derived and
+ cell-derived intervals disagree about what is inside, the sentence must say which one it
+ is: **this paragraph and the tables above are the median derivation.** An earlier
+ revision of this section claimed "~11×" from a floor of "**2.4 ns/step**"; that 2.4 was
+@@ -1896,7 +1898,7 @@ one run's value and stretching the interval until it covered the other's.
+ | `Array` indexed read alone                               | `arrayRead`                    | 4096        | see note                     | **65–67 ns/call**           | a single read, not a loop                  |
+ | **ideal `Id.run` cursor loop** (`arr[k]` + `Nat`)        | `idealCursor` (+`(burst)`)     | 4096        | 15                           | **2.39–2.76**               | **the achievable pure-Lean compute floor** |
+ | `decodeArray` single step (`List (α × Nat)` result)      | `decodeArray step`             | —           | see note                     | —                           | the per-step `List`                        |
+-| `packedCands` alone (now an `attach.map`)                | `packedCands (per step)`       | —           | 430–650                      | —                           | cold-input dominated; see below            |
++| `packedCands` alone (now an `attach.map`)                | `packedCands (per step)`       | —           | see note                     | —                           | cold-input dominated; see below            |
+ | `decodeFullArrayRoot` (packed `Array` + `Nat` cursor)    | `decodeFullArray` (+`(burst)`) | 512         | see note                     | **26.34–28.39**             | the whole decode, one candidate searched   |
+ | `decodeFullFastRoot` (`Bytes`/`Suffix` cursor)           | `decodeFullFast`               | —           | see note                     | —                           | the `Suffix`/`bdrop` path                  |
+ | `decodeFull` (the `Bytes n` specification itself)        | `benchDecodeFull`              | —           | no per-step figure committed | —                           | super-linear: re-walks the suffix per step |
+@@ -2017,9 +2019,23 @@ Two calibration notes, both of which cost a wrong figure this session:
+   this exact call reads ~850–1050 ns/call. Quoting that against the compiled 86 is a
+   10× error in the other direction. Only rows printed by the `lake build bench`
+   executable may be quoted.
+-- The interleaved-lane figure (**430–650 ns/call**, two runs, above) is _cold_: it
+-  re-touches a 4 KiB array per call. It is a memory figure wearing a compute label,
+-  which is exactly the confusion this section exists to keep apart.
++- The interleaved-lane figure (the `packedCands (per step)` row in the shape table,
++  **430–650 ns/call**) is _cold_: it re-touches a 4 KiB array per call. It is a memory
++  figure wearing a compute label, which is exactly the confusion this section exists to
++  keep apart. **It is not, however, a cell of this session:** `bench 4096 4096` on
++  2026-11-11 and again on 2026-11-28 printed **`packedCands (per step) [4096]: 41`** and
++  **`69 ns/op`** (`scratch/bench-run1.txt`, `scratch/bench-run2.txt`,
++  `scratch/bench-mine-1.txt` — 28 ns apart there, so the cell is stable on an idle
++  host and it is the _input_ that moved, not the clock), and no committed artifact in
++  this tree carries the `430–650` pair. Two revisions after the one that wrote this bullet (`codec-audit-round-nine` §1.2, `ada10de`
++  at 12:28 and `12272e6` at 12:32, both after `bench-run2.txt`'s 21:29 **the previous
++  evening**) **changed the buffer this lane times** — `benchDecodeShapes`' tail went from
++  all-`1` to `i.val % 251` — and neither regenerated the row it feeds. So this paragraph
++  describes a program that no longer exists, which is `AGENTS.md`'s Group-A rule
++  ("never restamp the tables from a loaded run … the committed medians are pre-measurements
++  of a program that no longer exists") happening to a cell that was never restamped
++  (`perf-review` PF-17). **The row is therefore marked `see note`, as three rows above it already
++  are**, and the fix is a re-run on an idle host, not a new range.
+ 
+ **What the numbers say, stated at the strength the evidence supports.** In a warm
+ loop the packed decoder is **27.37–28.54 ns/step** (the four committed **medians**, which is
+@@ -2198,10 +2214,16 @@ defect (`R6-26`) that was fixed in the table above while this one was being writ
+ 
+ **What that settles, including one thing it upsets.**
+ 
+-1. **The gap to hand-written C is ~3–4×, not 10–21×.** The 10–21× figures are _against
+-   this repo's own floor_, and quoting them as "off C" was the category error
+-   `AGENTS.md` warned about, committed by omission — there was no C column, so the
+-   Lean-relative number was the only one available and it read as an absolute.
++1. **The gap to hand-written C is ~3.2× (this vintage) / ~4× (the previous one), not
++   10–21×.** The 10–21× figures are _against this repo's own floor_, and quoting them as
++   "off C" was the category error `AGENTS.md` warned about, committed by omission — there
++   was no C column, so the Lean-relative number was the only one available and it read as
++   an absolute. **An earlier revision of this sentence wrote "~3–4×", and the reason it is
++   the same defect the bullets below describe is in the derivation rather than the
++   rounding: its lower end `3` is not reachable from any quotient in this section, and
++   `3.21` itself is a rounded point while the two literals the section computes are
++   `3.212` and `3.211`. A range that is written and then checked is how the padded
++   defects below were made; this one is now stated per vintage** (`perf-review` PF-06).
+ 2. **The Lean floor is itself ~3.2× _faster_ than the C reference** (`2.44–2.61`
+    against `8.44–8.55` ns/step — the cells of the table two sections up). The four
+    same-run quotients are `8.44 / 2.61 = 3.240`, `8.44 / 2.44 = 3.459`,
+@@ -2222,6 +2244,62 @@ The Layer-2 seams remain the only C-speed regions: `byteSlice`/`blitBytes`/
+ `findByte` run at the `memcpy`/`memchr` floor (tens of GiB/s moving bulk bytes),
+ as the bench reports.
+ 
++#### What the C column prices — and what it does not
++
++The `3.2×` above is a ratio of **two decoders**, and the row it is computed from
++(`decodeWhole` vs `C reference`) is not the only comparison the bench can make. A
++three-arm C probe run in the same session as the audit that produced this paragraph
++(`perf-review`, PF-09; source `scratch/microbench.c` in the audit's working tree, not
++committed) separates the C reference's own cost into a parse and a
++materialisation, on one 512-byte window with a fold of the values as the sink:
++
++| C arm                                    | ns/step, runs at load 32 / 36 / 42 / **4** |
++| ---------------------------------------- | ------------------------------------------ |
++| parse only, no output buffer             | 1.09 / 1.00 / 0.51 / **0.72**              |
++| `CRef.c`'s shape (`lean_object` array)   | 1.88 / 1.70 / 0.90 / **1.27**              |
++| same output size, plain `uint32_t` array | 1.23 / 1.16 / 0.56 / **0.79**              |
++
++**Read as a ratio, not a cell.** The absolute cells move by ~2× across four runs of a
++**ten-core host at load 32 → 42 → 4** (the last is the idle one), which is this repo's own
++warm/cold lesson in its purest form; only the quotients are stable. `CRef.c`'s shape is
++**1.62–1.77×** the parse it wraps (four runs: `1.71, 1.70, 1.77, 1.76`) and the same output
++size with an unboxed buffer is **1.52–1.61×** faster than it (`1.71, 1.70, 1.61, 1.61`). So `3.2×` is
++Lean-vs-**this** reference, and roughly **1.1×** of it is the reference's own per-element
++protocol (one boxed word + one refcounted `Array` per decode), not decoding. That does
++not change the Lean number and it is not a correction to `CRef.c` — the reference is
++honest for what it claims, "the minimum a conforming implementation must do" — but
++**the honest yardstick for a downstream consumer is a slice decoder** (a cursor
++plus a step, no output list), and this bench has none. `[W6]`'s verdict should be
++read with that boundary; see the audit's PF-09/PF-11.
++
++#### What the `10.22–11.31×` headline compares — and what it does not
++
++The headline is a **steps-to-steps** ratio: one decode of an `n/8`-byte window
++against **eight** passes of the whole `n`-byte buffer by `idealCursor`. The arithmetic
++is in the two rows it uses, with one division the tables above never show:
++`idealCursor`'s median is **`10674 / 4096 = 2.61 ns/step`** (run 1) and
++`decodeFullArray`'s is **`14113 / 512 = 27.56 ns/step`** (run 1) — the same median,
++divided by **4096** in one row and by **512** in the other. Per _byte of the
++buffer_, the two lanes cost **`2.61`** and **`27.56 / 8 = 3.44 ns`** (run 1; `2.44`
++and `3.33` in run 2), so the decoder is **1.3–1.4× a loop that only sums bytes**,
++and the headline number is a comparison of one decode against eight trivial passes
++over the same bytes. That is not an error in any cell and no ratio in this document
++is recomputed here — but a reader who takes `10.5×` as "10.5× the work per byte" is
++reading a quantity the tables do not compute (`perf-review` PF-19).
++
++By this section's own standard that is a defect: `[W6]`'s verdict is meant to rest on
++a **priced decomposition**, and the term that has never been priced is _how much of
++`27 ns` is the oracle's shape rather than the codec's_. The oracle for a `Codec` value
++is `decodeArray` — a `List` of `(value, consumed)` per step — so a `Codec.byte` step
++legitimately costs a two-word cell plus two list spine cells. A **slice decoder** (a
++cursor and a one-result step, no list) comes closer to `idealCursor`'s `100 ns/op` at
++`n = 4096` by construction, and that is the shape downstream (`lean-ip`, `lean-text`,
++varint) actually calls; `basen`'s `varintValueAt` is the first working instance
++(`AGENTS.md`'s varint paragraph: it beats both its own fold and the C reference, and
++that C comparison is itself measured inside a ~190 ns harness floor — see the audit's
++PF-02 before quoting it as a win). No lane here measures a slice shape against this
++floor, and none should quote the `10.5×` as if it did.
++
+ **How to reproduce / what is enforced.** `benchDecodeShapes` prints both numbers
+ and the ratio with the five measurement rules the engineering ledger records
+ (one fresh timed call per sample, a data-dependent sink so the optimiser cannot
