@@ -1,0 +1,143 @@
+# Design — `codec-consumer-surface`
+
+## Context
+
+The `api-consumer-fit` reviewer wrote four real codecs as compiling probes in
+`lean-ip`'s chair. Its measurement, not its opinion: **~190 of ~250 lines are glue for
+~6 missing definitions.** The report is at `openspec/reviews/api-consumer-fit.md` and
+every claim in this design traces to a probe in it.
+
+This change closes the six, and renames two predicates whose names mean the opposite of
+what they test. It is the one changeset in this batch that **adds proofs**, so it is the
+one that must respect the gate discipline completely.
+
+## Goals / Non-Goals
+
+**Goals:** make the correct decoder the reachable one; state the roundtrip where a
+consumer runs it; make a numeral `Iso.law` close from library theorems; give a text
+grammar the reader it needs; remove the two naming traps.
+
+**Non-Goals:** no `Codec` constructor, no `Base` enum, no dispatcher on a radix index, no
+change to any existing theorem's statement. No `Except`-based diagnostic decoder
+(`UX-8`) — that is a separate change, because it is a new _shape_ of API rather than a
+missing entry, and it deserves its own design.
+
+## Decisions
+
+### D1 — `choiceConsumesByte` is 12 lines, and it is the highest-value 12 lines here
+
+The reviewer supplied a compiling proof, `[propext, Quot.sound]`-only, as a direct
+recursion over `choice`'s own definition:
+
+```lean
+theorem choiceConsumesByte {α : Type} :
+    ∀ (ps : List (Codec α)), (∀ p ∈ ps, ConsumesByte p) → ConsumesByte (choice ps)
+  | [], _ => …   -- decode (choice []) s = [], so no member
+  | p :: ps, h => …  -- decode (choice (p::ps)) s = decode p s ++ decode (choice ps) s
+```
+
+It is missing because `choice` was added as a convenience and nothing had yet needed to
+decode one **whole**. This is the smallest change in the batch and it is the one that
+decides whether a consumer reaches `decodeWholeOne` or `decodeFullArray`.
+
+**The negative facts are part of the deliverable.** `ConsumesByte (manyUpTo 0 p)` is
+`false` (the `count 0` arm consumes nothing) and `ConsumesByte (optional p)` is `false`.
+Stating them as `¬` theorems with the repair hypothesis (`1 ≤ n`) is what stops a
+consumer from spending a session trying to prove a falsehood. **An absence that is
+documented is a fact; an absence that is silent is a trap** — and the trap is the one
+that cost this reviewer four compile cycles.
+
+### D2 — The roundtrip law goes at the pair a consumer runs, not at the interpreter's pair
+
+`Codec.roundtrip` holds over `decode`/`encode`. A consumer runs
+`decodeWholeOneBytes`/`encodeWhole`. Three theorems compose to the consumer's law —
+and **no theorem states it**. `Bench.lean:869` checks it at run time, which is
+evidence and not a proof, and lives outside `Codec/`, so it is not in the axiom gate.
+
+The reviewer hit a real bug (a `choice` whose `Iso` rendered one of two arities) and
+the **only** thing that caught it was an `#eval` returning `none`. That is the defect:
+the law existed in principle, in three pieces, and nothing named it where it is used.
+
+`decodeWholeOne_encodeWhole` and its `Bytes` twin. Fifteen lines, and it converts a
+class of silent downstream bugs into a proof obligation.
+
+### D3 — `readNumeralDigits` is the reader; `numeralText` is a filtered special case
+
+**Measured, not judged:** `numeralText 16 "0007" = none` while `"0007"` is a legal IPv6
+group and RFC 3986's `hexdig` has no leading-zero rule. The strict reader built _for_
+text parsers rejects the text parser's second-commonest numeral.
+
+The decomposition that fixes it without deleting anything:
+
+- `readNumeralDigits b hi ds` — 1..`hi` digits, alphabet-only, **no** canonicality.
+- `readNumeralNat b hi n ds` — the same with an inclusive value bound (`dec-octet`).
+- `numeralText b ds` — `readNumeralDigits b _ ds` filtered by `isReduced`.
+
+`numeralText` is kept (a consumer may want it) but its docstring states that its rule is
+**`dec-octet`'s, not `hexdig`'s**, and names the alternative. This is the honest form of
+the "two predicates, because one name cannot mean two things" decision the library
+already made one layer down.
+
+### D4 — `isCanonical` → `isReduced`, with aliases, because the name is a trap that has fired
+
+`isCanonical 10 "007"` is **`false`**. A canonical form is a _fixed point_ of `trimFor`;
+`"007"` reaches it rather than being it. The name reads as "is this an acceptable
+numeral" and means the opposite, and this project's own `basen-consumer-surface` session
+**stopped twice** to re-litigate it.
+
+Renames are cheap and aliases make them free:
+
+| old            | new                 |
+| -------------- | ------------------- |
+| `isCanonical`  | `isReduced`         |
+| `isDigitsOnly` | `isNumeralSpelling` |
+| `numeralText`  | `readNumeral`       |
+
+Each old name stays as a `def` alias (not a second theorem — a second theorem would
+double the gate's load for no gain). **The alias is not a courtesy; it is what makes the
+rename safe**, because `basen` is consumed by rev and a consumer that pins an old rev
+must not break on a bump.
+
+### D5 — `Iso.ofPartial` closes the leaf case `ofTotal` does not
+
+`Iso.ofTotal` requires **two** round trips. A consumer leaf usually has a forward
+function and an inverse that exists only on the image — one law, not two. The README's
+own table advertises `ofTotal` as covering this, which the reviewer measured to be false
+(`UX-10`). Rather than weaken the README's claim, supply the constructor that makes it
+true: three lines and one law.
+
+### D6 — The "start here" is a docstring, not a README chapter
+
+`Codec.lean`'s module docstring lists seven modules and names **no entry point**. A
+consumer must read 2247 lines of README to find `decodeWholeOneBytes`. The fix is to name
+one entry point and one example in the module docstring, where `import Codec` puts it in
+front of the reader, and to let the README expand.
+
+## Risks / Trade-offs
+
+- **Gate load.** This change adds ~15 declarations, each needing a `#guard_msgs` block
+  and a `gatedNames` entry in the same commit. The constants move; that is expected and is
+  the inverse of `docs-truth-closure`'s invariant. **Order matters: land
+  `docs-truth-closure` first**, so the header arm is reading its prose before this change
+  moves the numbers.
+- **The aliases are permanent-looking.** They are not: the task records a removal
+  condition (the first `basen` rev that no consumer pins).
+- **`choiceConsumesByte`'s shape.** A `∀ p ∈ ps` hypothesis is the honest form and it
+  recurses structurally; a `List.Forall` spelling is equivalent and the two should not
+  both exist.
+- **Risk of scope creep:** the reviewer listed 18 SHOULDs. Only the six MUSTs and the two
+  renames are here; `UX-8` (`Except`-based diagnostics) is explicitly deferred to its own
+  change with its own design.
+
+## Migration Plan
+
+One commit per section. §1–§3 are `codec`, §4–§5 are `basen`, §6 is integration. Both
+repos commit in the same session. The spec delta is synced and archived after the gates
+are green in both.
+
+## Open Questions
+
+None that block. One that should be answered **during** §4: whether `readNumeralDigits`
+belongs in `RadixCodec.lean` or in a new `BaseN/Numeral/Reader.lean`. The file is already
+2382 lines; the seam is real. Recorded rather than decided here, because the answer
+depends on how large the law family turns out to be.

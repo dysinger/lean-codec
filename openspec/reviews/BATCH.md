@@ -1,0 +1,65 @@
+# The review-remediation batch — six changesets, and the order they land in
+
+Six OpenSpec changesets were authored on 2026-11-28 from the five adversarial reviews in
+this directory (`VERIFICATION.md` is the check on those reviews). Together they address
+**all 27 MUST findings** and the tractable SHOULD/NITPICK findings; each carries a
+"Findings this change closes" table with the id-to-task mapping, so a reader can start
+from a finding and reach a task.
+
+## The changesets
+
+| #   | change                        | axis                                        | adds proofs? | gate constants    |
+| --- | ----------------------------- | ------------------------------------------- | ------------ | ----------------- |
+| 1   | `docs-truth-closure`          | a number or sentence nothing reads          | no           | **must not move** |
+| 2   | `codec-consumer-surface`      | the six missing definitions `lean-ip` needs | **yes**      | move              |
+| 3   | `paper-attribution-closure`   | claims about `PAPER.md` nothing checks      | no           | **must not move** |
+| 4   | `performance-honesty`         | figures no lane produces                    | no           | must not move     |
+| 5   | `gate-universe-closure`       | what the gate cannot see; spec vs code      | **yes**      | move              |
+| 6   | `codec-diagnostics-and-split` | failure has no position; files too large    | **yes**      | move              |
+
+## The order, and why it is not the table's order
+
+1. **`docs-truth-closure` first.** It makes each `Axioms.lean` header arm read its own
+   prose. Every later change moves gate constants, and this is the change that makes the
+   move visible instead of silently stale. Landing it first means 2, 5 and 6 move numbers
+   **with a check watching**, and it is also the cheapest (prose and arms, no proofs).
+2. **`codec-consumer-surface` second.** It is the one that unblocks the next library. It
+   also _changes_ the numbers that 1 has just made checkable, which is the intended order.
+3. **`gate-universe-closure` third.** Same repos' gates, and it changes one behaviour (the
+   padded base32 block). It must not share a commit with a count change, which is why it
+   comes after 1 rather than beside it.
+4. **`paper-attribution-closure` fourth.** Independent of the gate; it reuses the
+   reader-arm machinery 1 installs, so it is cheaper after 1 than before.
+5. **`performance-honesty` fifth.** Independent, but it stamps tables, and a stamped table
+   should be taken against a tree whose numbers are already true.
+6. **`codec-diagnostics-and-split` last.** It touches every large file. A diff that size
+   must not sit under another change's corrections.
+
+**Overlap note (the archive hazard).** 1, 4 and 5 each MODIFY requirements in
+`codec/axiom-gate`; 1 and 3 each MODIFY `codec/docs-conformance`; 2 and 6 each MODIFY
+`codec`'s "Nondeterministic (backtracking) decoding". Every delta restates the live
+scenarios in full and `openspec validate --all` was green before commit — which is the
+check that catches the drop, but the **order above is what keeps each delta authored
+against a synced spec rather than against a stale one**.
+
+## What is deliberately not in this batch
+
+- **`UX-9`** (the pre-pass's read side does not compose with its write side) is recorded in
+  `codec-diagnostics-and-split` as a decision that may need its own change, because a
+  half-done `Normalizer` change is worse than an open question.
+- **A spec-versus-environment checker.** Five spec defects are fixed by hand in 5; a checker
+  over prose is a vocabulary, and a vocabulary is a filter that needs its own denominator.
+  The reason is recorded rather than the work attempted.
+- **A slice-decoder benchmark lane** (`PF-09`'s deeper half). New measurement
+  infrastructure, not a number correction; recorded as `performance-honesty`'s open question.
+- **Optimisation.** It is worth writing only after `performance-honesty` makes the numbers
+  trustworthy, and it should cite that change's re-laned table.
+
+## The honest gap
+
+The audit ran five reviewers on five axes. A sixth — **proof style, docstring quality and
+the gate's own maintainability** — was measured only for file size and TODO hygiene
+(`codec-diagnostics-and-split` §4–§7 and its last table entry). It was **not** audited
+thoroughly, and this batch therefore does not claim to close it. Saying so is the point:
+a batch that claimed complete coverage of an axis nobody reviewed would be the defect this
+batch exists to fix.
