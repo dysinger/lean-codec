@@ -44,9 +44,13 @@ against a synced spec rather than against a stale one**.
 
 ## What is deliberately not in this batch
 
-- **`UX-9`** (the pre-pass's read side does not compose with its write side) is recorded in
-  `codec-diagnostics-and-split` as a decision that may need its own change, because a
-  half-done `Normalizer` change is worse than an open question.
+- **~~`UX-9`~~ — DECIDED BY MEASUREMENT, SCHEDULED, NOT DEFERRED.** The earlier text here
+  called it "a decision that may need its own change"; that was avoidance. The reviewer's
+  proposed `mapInput` was implemented and measured (`scratch/ux9-*.lean`, three
+  `decide`-closed facts): **it is provable and is still the wrong fix** — it widens the
+  accepted _value_ set and normalises every `seq` branch. The correct solution is `Normal`
+  applied at the **field**, and it closes in `codec-consumer-surface` §6 (five tasks, one
+  spec requirement). Evidence: `UX-9-DECISION.md`.
 - **A spec-versus-environment checker.** Five spec defects are fixed by hand in 5; a checker
   over prose is a vocabulary, and a vocabulary is a filter that needs its own denominator.
   The reason is recorded rather than the work attempted.

@@ -113,6 +113,40 @@ consumer must read 2247 lines of README to find `decodeWholeOneBytes`. The fix i
 one entry point and one example in the module docstring, where `import Codec` puts it in
 front of the reader, and to let the README expand.
 
+### D7 — UX-9: normalise at the field, and refuse the input lift as the fix
+
+**The reviewer proposed `mapInput` "with the roundtrip law". I measured it before
+accepting or rejecting it, and the measurement changed what I thought was true.**
+
+| probe (`scratch/ux9-*.lean`, all `decide`-closed) | result                                            |
+| ------------------------------------------------- | ------------------------------------------------- |
+| the roundtrip for `satisfy` under `mapInput`      | **holds** — my assumption that it broke was wrong |
+| `encode (satisfy isA) 0x61` (strict)              | `none` — refuses the value                        |
+| `encode (mapInput fold … (.satisfy isA)) 0x61`    | **`some`** — accepts it                           |
+| what it yields for that input                     | the **raw byte** as a _value_                     |
+
+So `mapInput` is provable, and it is nevertheless the wrong fix, for two measured reasons:
+
+1. **It widens the accepted _value_ set.** The lifted codec produces `0x61` as a value,
+   which the strict codec cannot encode and which no law relates to it. That is a
+   different codec, not the same codec over a larger input alphabet.
+2. **Over a `seq` it normalises every branch**, so a mixed grammar's case-sensitive leg
+   is folded too — which is the defect UX-9 names.
+
+**The correct fix is `Normal` at the field.** `[D4]`'s answer — the quotient lives in the
+object — applied to a field's own type rather than the buffer. Three pieces:
+
+- `upperByte`/`upperBytes` move to `codec` (the prerequisite `UX-17` half);
+- `Iso.fieldNormal`, for a **fixed-width** `Bytes k` field where the normaliser preserves
+  length by construction — the case `Normal.lean` already calls sound and never states;
+- `Codec.mapInput` **beside** it, scoped in its docstring to a wholly case-insensitive
+  language, with the two measured facts stated there.
+
+**Why this is right and the alternative is not:** `Normal.lean`'s own "what this layer
+does NOT do" is correct that the layer is length-agnostic and whole-carrier; what it
+never says is that the quotient may be taken **per field**, which is the thing a mixed
+grammar needs and the thing the reviewer spent a probe discovering.
+
 ## Risks / Trade-offs
 
 - **Gate load.** This change adds ~15 declarations, each needing a `#guard_msgs` block

@@ -86,7 +86,7 @@ split**, because "a pure move is invisible to the gate" is a claim to test.
 ## 8. Integration
 
 - [ ] 8.1 Full recipe in both repos: `lake build`, `lake build bench`, `openspec validate
-    --all`, `nix build .#checks.aarch64-darwin.{formatting,bench,gate-lines}`. Verify:
+  --all`, `nix build .#checks.aarch64-darwin.{formatting,bench,gate-lines}`. Verify:
       green, counts quoted.
 - [ ] 8.2 Re-run the `lean-ip` probes from `openspec/reviews/api-consumer-fit.md`'s appendix
       and count the glue. Verify: recorded; compare with `codec-consumer-surface` §6.2.
@@ -113,10 +113,12 @@ split**, because "a pure move is invisible to the gate" is a claim to test.
 
 ## Deliberately not scheduled, with the reason
 
-- **`UX-9`** (the pre-pass's read side does not compose with its write side) — needs a
-  `Normalizer`-shaped decision in `codec`; it belongs beside §6.3's move, and if it is not
-  settled while the helpers are being moved it should become its own change rather than be
-  half-done here.
+- **`UX-9`** (the pre-pass's read side does not compose with its write side) — **DECIDED BY
+  MEASUREMENT and scheduled**, not deferred: it closes in `codec-consumer-surface` §7, which
+  lands the field-level `Iso` over `Normal` plus the `upperByte` move it needs. §6.3 here
+  finishes the move. The decision and its three `decide`-closed probes are in
+  `openspec/reviews/UX-9-DECISION.md`. Recorded here only so a reader of this change knows
+  where it went.
 - **`UX-13`** (`varintValue` cannot distinguish truncated from empty) — this is `UX-8`'s
   pattern applied to `basen`'s varint; §2's enum is the mechanism, and extending it to
   varint is a follow-on once the mechanism has settled.

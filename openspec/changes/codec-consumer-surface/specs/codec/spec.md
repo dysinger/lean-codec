@@ -74,6 +74,54 @@ not**, so each consumer re-derived it — in a file that is not in the axiom gat
 - **THEN** `Iso.ofPartial` constructs the `Iso` with one law, so the leaf does not carry
   a case split that `Iso.ofTotal` (which requires two round trips) does not remove.
 
+### Requirement: A sub-field is normalised at the field, not at the buffer
+
+Where a description parses a **mixed** grammar — a field whose case is information-free
+beside a field whose case is data — the case-insensitive field SHALL be read through a
+normal form **at its own type**, and the library SHALL supply the constructor for that.
+
+The measured defect is that it supplied neither the constructor nor the statement.
+`Codec.decodeNormal` takes a `Normalizer S norm` and an `Iso α (Normal S norm)` over the
+**whole input** `S`, so it applies to a buffer and not to a suffix of one. A hex group
+inside an address is exactly such a suffix, and the workaround a consumer had to write was
+a hand-rolled byte map at the boundary — a `basen`-internal function with no `codec`
+equivalent.
+
+**A `Codec`-level input lift is not the answer, and that is measured rather than judged.**
+Lifting a byte map inside a description is provable (its roundtrip holds for `satisfy`),
+but it **widens the accepted value set**: the lifted codec yields the raw byte as a
+_value_, which the strict codec cannot encode and which no law relates to it. Over a `seq`
+it also normalises **every** branch, including the one where case is data. So an input
+lift is a different codec, and is offered only for a wholly case-insensitive language,
+with the distinction stated at the declaration.
+
+#### Scenario: A case-insensitive field inside a mixed grammar
+
+- **WHEN** a consumer builds an alternation or a sequence in which one field is a hex
+  group and another is a case-sensitive literal
+- **THEN** the hex field is an `Iso` over `Normal (Bytes k) upper` for its own fixed width
+  `k`, the literal field is read with `satisfy` directly, and the consumer writes no
+  byte-mapping helper.
+
+#### Scenario: A fixed-width field preserves length by construction
+
+- **WHEN** the field's carrier is `Bytes k`
+- **THEN** the normaliser is `Bytes k → Bytes k`, so the quotient is well formed without a
+  separate length obligation — the case the normal-form layer already calls sound.
+
+#### Scenario: An input lift is scoped to a wholly case-insensitive language
+
+- **WHEN** a consumer uses `Codec.mapInput`
+- **THEN** its docstring states that it changes the accepted **value** set and names the
+  field-level constructor as the tool for a sub-field, because the difference is measured:
+  the lifted codec accepts a value the strict one cannot encode.
+
+#### Scenario: The byte-wise normaliser is available in core
+
+- **WHEN** a consumer needs an uppercase normaliser
+- **THEN** `upperByte`/`upperBytes` are a `codec` value with their idempotence proved, not
+  a `basen`-internal function, so a `codec` consumer can build the field-level `Iso` at all.
+
 ## MODIFIED Requirements
 
 ### Requirement: Nondeterministic (backtracking) decoding

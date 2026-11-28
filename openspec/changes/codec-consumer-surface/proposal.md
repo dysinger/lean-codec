@@ -56,6 +56,14 @@ review rounds have been looking.
 - **`Iso.ofPartial`** in `Codec/Iso.lean` — three lines and one law.
 - **A "start here"** in `Codec.lean`'s module docstring: one entry point, not a list of
   seven modules.
+- **A path for a case-insensitive sub-field** (`UX-9`, decided by measurement): the
+  byte-wise `upperByte` normaliser moves into `codec`, `Iso.fieldNormal` gives a
+  fixed-width field its own normal form, `Codec.mapInput` is offered beside it scoped
+  honestly to a wholly case-insensitive language, and `Normal.lean` states the per-field
+  use it already licenses. **The reviewer's proposed `Codec.mapInput` alone is refused as
+  the fix**, and the three `decide`-closed reasons are in
+  `openspec/reviews/UX-9-DECISION.md`: it is provable, but it widens the accepted _value_
+  set and normalises every `seq` branch, so it is not case-insensitivity.
 
 **Naming, decided here and not deferred:** `isCanonical` means the **opposite** of what
 it reads like (`isCanonical 10 "007" = false` — a canonical form is a _fixed point_, so
@@ -78,9 +86,9 @@ None.
 - `codec`: three requirements MODIFIED — "Nondeterministic (backtracking) decoding"
   (a `choice` value must be decodable whole-input), "Invertibility by construction"
   (the roundtrip holds at the wired surface, not only at `decode`), and "Composition is
-  inverse-preserving" — plus two ADDED (`C`onsumesByte is derivable for every
-  combinator a grammar composes`, and `A leaf's law is provable from what the library
-  states`).
+  inverse-preserving" — plus three ADDED (`ConsumesByte` is derivable for every
+  combinator a grammar composes, `A leaf's law is provable from what the library
+states`, and `A sub-field is normalised at the field, not at the buffer`).
 - `basen`: two requirements MODIFIED ("A numeral denotes a number" gains the
   arity-parameterised reader; "A number is its canonical numeral…" is renamed on the
   predicate and separated from the wire reader) and one ADDED.

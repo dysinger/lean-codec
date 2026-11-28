@@ -70,7 +70,7 @@ delta and this change live in `lean-codec`. Commit per section.
       the line count that justified it.
 - [ ] 4.2 Add `readNumeralDigits b hi ds` — 1..`hi` digits, alphabet-only, no
       canonicality rule — with the `some`-form contract. Verify: `readNumeralDigits 16 4
-    "0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
+  "0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
 - [ ] 4.3 Add `readNumeralNat b hi n ds` with an inclusive value bound, returning
       `Option (Fin (n+1))`. Verify: `"255"` yields `some`, `"256"` rejects on the bound,
       `"010"` rejects on canonicality.
@@ -98,31 +98,65 @@ delta and this change live in `lean-codec`. Commit per section.
       consumer pins). Verify: the condition is stated, not "eventually".
 - [ ] 5.4 Pin 5.1 and re-derive. Verify: green; the def count moves and is asserted.
 
-## 6. Integration
+## 6. A sub-field that is case-insensitive (UX-9, decided by measurement)
 
-- [ ] 6.1 Full recipe in both repos. Verify: `lake build` green in each with the gate lines
+**The finding and its decision are in `openspec/reviews/UX-9-DECISION.md`**, with three
+`decide`-closed probes. In short: the reviewer's proposed `Codec.mapInput` **is provable**
+(the roundtrip holds for `satisfy`), but it **widens the accepted value set** — the lifted
+codec yields the raw byte as a _value_, which the strict codec cannot encode — and over a
+`seq` it normalises **every** branch, so it is not the tool for a field of a mixed grammar.
+The right tool is `Normal` at the **field**, which `[D4]` already licenses and which nothing
+in the library states or supplies.
+
+- [ ] 6.1 Move `upperByte`/`upperBytes` from `basen` to `codec` (a `codec`-level byte-wise
+      normaliser) with re-export from `basen`, so `basen`'s imports are unchanged. Verify:
+      both repos build; `upperBytes`'s laws still hold where they were; `[propext,
+    Quot.sound]`-only.
+- [ ] 6.2 Add the fixed-width `Normalizer (Bytes n) (map upperByte)` and state
+      `Normal.lean`'s **per-field** use in "What this layer does NOT do" — the mixed
+      grammar as the worked example (a hex group normalised, a hostname leg not). Verify:
+      the docstring names the grammar case, and the normaliser's `idem` is proved from
+      `upperByte`'s.
+- [ ] 6.3 Add `Iso.fieldNormal` — "this **fixed-width** field is read modulo `norm`", for a
+      `Bytes k` field where length preservation is by construction (the case `Normal.lean`
+      already calls sound). Verify: a consumer writes the case-insensitive hex-digit
+      `Iso` with it in `scratch/` and its `law` closes; `[propext, Quot.sound]`-only.
+- [ ] 6.4 Add `Codec.mapInput` **beside** it, scoped and documented to the whole-language
+      case only: "this changes the accepted **value** set — for a sub-field use
+      `Iso.fieldNormal`". Verify: the measurement in UX-9-DECISION.md is stated in its
+      docstring, so the FACTS-2 distinction is a fact at the declaration, not a
+      preference in a report.
+- [ ] 6.5 Pin 6.1–6.4 and re-derive. Verify: green; both repos' counts asserted.
+
+## 7. Integration
+
+- [ ] 7.1 Full recipe in both repos. Verify: `lake build` green in each with the gate lines
       quoted; `openspec validate --all`; `nix build .#checks.aarch64-darwin.formatting`.
-- [ ] 6.2 Re-write the `lean-ip` probes from `openspec/reviews/api-consumer-fit.md`'s
+- [ ] 7.2 Re-write the `lean-ip` probes from `openspec/reviews/api-consumer-fit.md`'s
       appendix against the new surface and **count the glue again**. Verify: the glue is
       near zero, and the number is recorded here. If it is not, the change is not done.
-- [ ] 6.3 Sync the delta, re-run the scenario diff, archive per the workflow.
+- [ ] 7.3 Include the `hexdig`-in-a-mixed-grammar probe (the one UX-9 came from) among the
+      rewritten probes. Verify: it is written with `Iso.fieldNormal` and no hand-rolled
+      `upperHex`.
+- [ ] 7.4 Sync the delta, re-run the scenario diff, archive per the workflow.
 
 ---
 
 ## Findings this change closes
 
-| id             | what                                                                               | task                                                     |
-| -------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `UX-5`         | `ConsumesByte (choice ps)` absent, so the correct decoder is unreachable           | 1.1–1.4                                                  |
-| `UX-7`/`UX-16` | no roundtrip law at the wired surface; the gap is documented, not closed           | 2.1–2.4                                                  |
-| `UX-4`         | the inverse of `toNat` is not exported; a numeral `Iso.law` is unprovable          | 5.1                                                      |
-| `UX-3`         | `numeralText` imposes decimal canonicality on every radix; `"0007"` rejected at 16 | 4.2–4.5                                                  |
-| `UX-10`        | `Iso.ofTotal` needs two round trips, so it does not cover the leaf it advertises   | 3.1–3.2                                                  |
-| `UX-2`         | `isCanonical` means the opposite of what it reads like                             | 5.2–5.3                                                  |
-| `UX-14`        | no entry point in `Codec.lean`'s docstring                                         | 3.3                                                      |
-| `GC-S2`        | `RunThenTail.arity` constrained by no law                                          | deferred: `basen` instance-ties change                   |
-| `GC-S3`        | `numeralText` has no consumer                                                      | 4.5, 6.2 — the consumer arrives with `readNumeralDigits` |
-| `UX-15`        | `decodeFullArray`/`decodeOne` are live traps                                       | 3.3 (named), `UX-6`'s rename deferred with `UX-8`        |
+| id             | what                                                                               | task                                                          |
+| -------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `UX-5`         | `ConsumesByte (choice ps)` absent, so the correct decoder is unreachable           | 1.1–1.4                                                       |
+| `UX-7`/`UX-16` | no roundtrip law at the wired surface; the gap is documented, not closed           | 2.1–2.4                                                       |
+| `UX-4`         | the inverse of `toNat` is not exported; a numeral `Iso.law` is unprovable          | 5.1                                                           |
+| `UX-3`         | `numeralText` imposes decimal canonicality on every radix; `"0007"` rejected at 16 | 4.2–4.5                                                       |
+| `UX-10`        | `Iso.ofTotal` needs two round trips, so it does not cover the leaf it advertises   | 3.1–3.2                                                       |
+| `UX-2`         | `isCanonical` means the opposite of what it reads like                             | 5.2–5.3                                                       |
+| `UX-14`        | no entry point in `Codec.lean`'s docstring                                         | 3.3                                                           |
+| `GC-S2`        | `RunThenTail.arity` constrained by no law                                          | deferred: `basen` instance-ties change                        |
+| `GC-S3`        | `numeralText` has no consumer                                                      | 4.5, 6.2 — the consumer arrives with `readNumeralDigits`      |
+| `UX-15`        | `decodeFullArray`/`decodeOne` are live traps                                       | 3.3 (named), `UX-6`'s rename in `codec-diagnostics-and-split` |
+| `UX-9`         | the pre-pass does not compose; case-insensitivity has no sub-field path            | 6.1–6.5 (decision in `openspec/reviews/UX-9-DECISION.md`)     |
 
 ## Explicitly deferred, with the reason
 
@@ -132,7 +166,11 @@ delta and this change live in `lean-codec`. Commit per section.
 - **`UX-6` — two decoders both named `decode…`.** The rename is a breaking change to a
   public name and belongs with `UX-8`'s design, which will introduce the naming
   convention once rather than twice.
-- **`UX-9` — the pre-pass's read side does not compose with its write side.** This needs
-  a `Normalizer`-shaped design decision in `codec`, not a `basen` entry.
-- **`UX-17` — three things on the wrong side of the two-repo split.** Moves files across
-  the seam; a separate change with its own migration plan.
+- **`UX-9` — the pre-pass's read side does not compose with its write side.** DECIDED BY
+  MEASUREMENT: closes in **this change's §6** (field-level `Iso` over `Normal`),
+  not here. The reviewer's `mapInput` is provable but widens the _value_ set, which is not
+  case-insensitivity; the evidence is `openspec/reviews/UX-9-DECISION.md`. Not deferred.
+- **`UX-17` — three things on the wrong side of the two-repo split.** The prerequisite half
+  (`upperByte`/`upperBytes` moving to `codec`) is **this change's §6.1**, because
+  UX-9 needs it. The remainder (a general ASCII module) stays here,
+  `codec-diagnostics-and-split` §6.3.
