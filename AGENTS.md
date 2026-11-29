@@ -44,11 +44,18 @@ Guidance for AI coding agents working in this repository.
 > premises, so they are not re-derived:
 >
 > ```
-> $ grep -c 'IO.FS.readFile' Axioms.lean            # -> 0   (codec reads no file at all)
-> $ grep -c 'IO.FS.readFile' ../lean-basen/Axioms.lean  # -> 3 (basen's has the reader)
-> $ sed -n '145,149p' Axioms.lean                   # -> **427** / **345** / **82**
+> $ grep -c 'IO.FS.readFile' Axioms.lean            # -> 0   (codec read no file at all, BEFORE 1.1)
+> $ grep -c 'IO.FS.readFile' ../lean-basen/Axioms.lean  # -> 3 (basen's had the reader)
+> $ sed -n '145,149p' Axioms.lean                   # -> **427** / **345** / **82**  (BEFORE 1.3's fix)
 > $ sed -n '1853,1858p' Axioms.lean                 # -> expectedPub := 447, expectedGated := 365
 > ```
+>
+> **These four premises are HISTORY as of this change.** Task 1.1 landed the reader, so
+> `grep -c 'IO.FS.readFile' Axioms.lean` is now **non-zero** and the `**427**`/`**345**`
+> in the header are now `**447**`/`**365**`, **read by the arm** rather than transcribed.
+> The block stays because the _premise_ is what a later reader needs: it records that the
+> gate was green through 20 stale theorems, and why (design D1 — each repo had the half the
+> other lacked).
 >
 > The prose is **20 theorems stale** and every arm is green, because `codec`'s
 > `headerNumbers` asserts constants and never reads the document that restates them.
@@ -368,10 +375,13 @@ RelAligned` closes _uniqueness_ (`decodeArray_unique`) and provably does not clo
 > jobs, and neither substitutes for the other.** Three compiler-emitted `eq_def`
 > theorems (`digitTail`, `isDigits`, `strip`) are in the environment but **not** in
 > `publicTheorems`, so no block/name pair can cover them: they need a block for the
-> _footprint_ **and** a `generatedAuxAllowlist` entry for the _partition_. That is why
-> `grep -c '^#print axioms'` gives **607** against `gatedNames`' **601** — and
-> `headerNumbers` asserts both figures separately, so "they are the same number" is a
-> false assumption that fails the build. A comment claiming the opposite was written and
+> _footprint_ **and** a `generatedAuxAllowlist` entry for the _partition_. So the block
+> count exceeds the `gatedNames` count — `lake build` in `../lean-basen` prints **both**
+> figures (`grep -c '^#print axioms'` against `gatedNames`) and **fails** if either moves,
+> and "they are the same number" is a false assumption that fails the build. **Read that
+> gate line; do not quote a figure from this file** — this paragraph used to say `607`
+> against `601`, which was `basen`'s count three changes stale (`docs-truth-closure` task
+> 1.3, `GC-S8`). A comment claiming the opposite was written and
 > refuted by the `partition` arm in the same commit; that is the fix-introduces-the-next-
 > defect pattern, and it is recorded at the entries themselves.
 >
@@ -621,9 +631,12 @@ Quot.sound]`-only, zero `Classical.choice`. At that landing the gate still read 
 > history**, so "commit early" applies per repo — a commit here does not commit a `BaseN/`
 > edit.
 >
-> **`../lean-basen` builds green today**: clean tree, `master`, `lake build` →
-> `Build completed successfully (25 jobs)`, six gate lines self-consistent (`490 = 444 +
-46`). That is a regression baseline, not a repair job.
+> **`../lean-basen` builds green today**: `lake build` →
+> `Build completed successfully (31 jobs)`, eight gate lines self-consistent
+> (`764 = 704 + 60`). That is a regression baseline, not a repair job. **Quote the gate;
+> the numbers above are from the 2026-11-29 build and `basen` has no `checks.gate-lines`
+> equivalent to regenerate them** — re-run `lake build` in `../lean-basen` for the
+> current figures.
 >
 > **The `codec` pin is `14b54fa` — and no bump is
 > needed.** Measured by diffing the **declaration lines** of `Codec/Normal.lean` at both revisions:
@@ -631,7 +644,9 @@ Quot.sound]`-only, zero `Classical.choice`. At that landing the gate still read 
 > `decodeNormal`, …) have identical names and signatures. The files differ in docstring prose
 > only (29 insertions / 9 deletions), which does not affect the pin. Both toolchains are
 > `v4.35.0`. Do not bump the pin
-> "just in case": that moves ~70 commits of unrelated `codec` work into the blast radius.
+> "just in case": that moves 157 commits of unrelated `codec` work into the blast radius
+> (`git rev-list --count 14b54fa..HEAD`; the count grows, so it is a pointer to the command,
+> not a figure to trust — `docs-truth-closure` task 1.3).
 >
 > **A new `BaseN/*.lean` must be imported by `BaseN.lean`** or `lake build` never compiles
 > it and its laws never reach the gate. An unimported module is indistinguishable from a
