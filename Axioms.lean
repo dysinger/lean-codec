@@ -40,17 +40,17 @@ counted. That sentence was false. What is now true, and asserted by the
 
 | `ConstantInfo` constructor | in the universe? | count today |
 | --- | --- | --- |
-| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **771** counted, **427** in the universe |
-| `defnInfo` | **yes** — the mention proxy | 348 |
+| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **793** counted, **447** in the universe |
+| `defnInfo` | **yes** — the mention proxy | 353 |
 | `opaqueInfo` | **NO, and that is a hole** — printed, so a non-zero count is loud | **0** |
 | `axiomInfo` | **NO, and that is a hole** — printed | **0** |
 | `inductInfo` / `ctorInfo` / `recInfo` / `quotInfo` | no — types and compiler machinery, no body to check | 8 / 14 / 8 / 0 |
 
 **Two `thmInfo` numbers, and confusing them was a defect** (`P4-N` finding, folded in
-here). The census walks **every** `Codec`/`Iso`-prefixed `thmInfo` — 771 today — including
-private-in-practice names, `casesOn`/`recOn` machinery and the `_eq_1` auxiliaries that
-`publicTheorems` filters out. The **partition** is over the public surface: 427 = 345
-gated + 82 allowlisted. An earlier revision of this table put `769` beside the phrase "the
+here). The census walks **every** `Codec`/`Iso`-prefixed `thmInfo` — the row above is
+read by `headerNumbers` — including private-in-practice names, `casesOn`/`recOn` machinery
+and the `_eq_1` auxiliaries that `publicTheorems` filters out. The **partition** is over the
+public surface, and its three figures are the rows of "Current state" below. An earlier revision of this table put `769` beside the phrase "the
 gated/allowlist partition", which reads as though the partition had 769 members and
 silently disagreed with `headerNumbers` by 348. The census row is a *census*; the
 partition is asserted elsewhere. Both numbers are printed on every build.
@@ -142,11 +142,11 @@ failure mode. **It is not soundness.**
 
 ## Current state
 
-**427** public theorems are covered, by a partition with no third route:
+**447** public theorems are covered, by a partition with no third route:
 
 | side | count | what it is |
 | --- | --- | --- |
-| gated (`gatedNames`) | **345** | footprint pinned by `#print axioms` |
+| gated (`gatedNames`) | **365** | footprint pinned by `#print axioms` |
 | allowlisted (`generatedAuxAllowlist`) | **82** | not a law; reason recorded in place |
 | un-gated and unlisted | **0** | a build failure, by construction |
 
@@ -172,8 +172,8 @@ Definitions, by the third check:
 
 | side | count | what it is |
 | --- | --- | --- |
-| public `def`s (after dropping compiler machinery) | **140** | the universe |
-| named by a gated theorem's type | **115** | *mentioned* — the proxy's whole measurement (a mention, not a strength claim) |
+| public `def`s (after dropping compiler machinery) | **143** | the universe |
+| named by a gated theorem's type | **118** | *mentioned* — the proxy's whole measurement (a mention, not a strength claim) |
 | `definitionSurfaceAllowlist` | **25** | no law; reason recorded in place |
 | silent | **0** | a build failure, by construction |
 
@@ -1828,6 +1828,66 @@ run_cmd do
     throwError m!"the def-name pattern audit disagrees with `expectedDerivedDefPatternCounts` (the classifier decomposition this audit is counting is not the one asserted):\n{String.join (drift.toList.map fun s => s!"  {s}\n")}"
   logInfo m!"axiom gate: {decomp.size} def-name patterns enumerated, each matching a recorded non-surface declaration; their per-pattern counts are asserted by the def-classifier arm above ({listed} of {candidates.size} candidates removed)"
 
+/-! **The reader helpers** (`docs-truth-closure` §1, design D2). Top-level `def`s rather
+than `let`s inside the arm, because a `run_cmd do` block is command syntax and cannot
+carry doc comments; and top-level means the extraction rule is one definition read by
+the arm, not a rule inlined twice.
+
+**The trap these exist to avoid, named because it is the one that has already fired:** a
+`String.splitOn` that finds nothing returns `[]`, and a loop over `[]` compares nothing
+and passes. So both helpers return `Option`, and every call site treats `none` as a
+build failure. An arm whose vocabulary silently does not match its document is round
+nine's `blind` docstring hole, and it reads as green. -/
+
+/-- The module docstring, located by **content** rather than by position: the first
+`/-!` segment whose text up to the next `-/` contains `## Current state`. `basen`'s
+reader takes segment 1 (`drop 1`), which happens to be right there; here it is checked,
+because a reader that grabs the wrong segment finds no markers and (before this fix)
+would have passed. Returns `""` when no segment matches, which the arm treats as a
+failure. -/
+def headerDocstring : IO String := do
+  let src ← IO.FS.readFile "Axioms.lean"
+  for s in (String.splitOn src "/-!").drop 1 do
+    let seg := (String.splitOn s "-/").head?.getD ""
+    if seg.contains "## Current state" then return seg
+  return ""
+
+/-- The digits of the first `**<digits>**` **after** `marker` — the table-row shape,
+`| gated (`gatedNames`) | **365** |`. `none` when the marker is absent or is followed by
+no all-digit `**N**`; `none` is a failure at every call site. -/
+def figAfter (docstring marker : String) : Option Nat := Id.run do
+  let parts := String.splitOn docstring marker
+  if parts.length < 2 then return none
+  let rest := (String.splitOn parts[1]! "**").drop 1
+  let between := rest.head?.getD ""
+  if between.isEmpty || !between.all Char.isDigit then none else between.toNat?
+
+/-- The digits of a `**<digits>**` **immediately before** `marker` — the prose shape,
+`**447** public theorems are covered`.
+
+**"Immediately" is the whole rule, and it is what a mutation test caught.** An earlier
+version of this helper took "the nearest `**N**` before the marker", which on a deleted
+figure reached across a table boundary and returned the `un-gated and unlisted | **0**`
+row's `0` — so the arm reported "the prose says 0, the environment has 447" instead of
+failing on a *missing* figure. Both are failures, but the second message is the one that
+says what to fix, and a matcher that can wander to an unrelated row is a vocabulary that
+can silently match the wrong thing. Requiring the marker to follow the `**` **exactly**
+(then the digits, then `**`, then the marker) means a deleted figure returns `none`, and
+`none` is a build failure at every call site. -/
+def figBefore (docstring marker : String) : Option Nat := Id.run do
+  -- Split on the marker; look at the segment before it.
+  let parts := String.splitOn docstring marker
+  if parts.length < 2 then return none
+  let before := parts[0]!
+  -- The segment before must end with `**<digits>**` (nothing between the `**` and the
+  -- marker, so a figure in another row cannot satisfy it).
+  let cols := String.splitOn before "**"
+  -- `…**447**` splits to `[…, "447", ""]`: the digits are the second-to-last.
+  if cols.length < 2 then return none
+  let digits := cols[cols.length - 2]!
+  if digits.isEmpty || !digits.all Char.isDigit then return none
+  digits.toNat?
+
 /-! **Header check**, run on every `lake build`. The "Current state" tables at the top
 of this file are prose, and `partition`/`gateCoverage` compare set *membership* — so a
 regeneration leaves them stale silently. It happened: the tables went stale by a full regeneration while the tree had already
@@ -1877,6 +1937,43 @@ run_cmd do
     bad := bad.push s!"definitions allowlisted: table says {expectedDefAllow}, list has {defAllow}"
   if defs.size - defAllow != expectedMentioned then
     bad := bad.push s!"definitions mentioned: table says {expectedMentioned}, environment implies {defs.size - defAllow}"
+  -- **The header reads itself** (`docs-truth-closure` §1, design D1/D2).
+  --
+  -- Until this arm existed, every `expected*` above was compared against the
+  -- environment and **no arm read the prose that restates them**: `grep -c
+  -- 'IO.FS.readFile' Axioms.lean` was `0`, so the "Current state" table said
+  -- `427 = 345 + 82` against an environment of `447 = 365` behind a green build for a
+  -- whole change. `basen`'s gate had the reader and no `expected*`; this one had the
+  -- `expected*` and no reader. Each repo had the half the other was missing (D1).
+  --
+  -- The figures are **extracted by delimiter, never restated**: a second copy of a
+  -- number in the arm is a mirror list, and this project has three recorded instances
+  -- of a mirror list drifting from the thing it mirrors (design D2).
+  --
+  -- **A figure that cannot be found is a build failure, never a skip.** A
+  -- `String.splitOn` that finds nothing returns `[]`, and a comparison against
+  -- nothing passes — that is round nine's `blind` vocabulary hole wearing a new hat
+  -- (design D2), and it reads as green.
+  let docstring ← headerDocstring
+  if docstring.isEmpty then
+    bad := bad.push "the module docstring could not be located (no `/-!` segment contains `## Current state`), so no prose figure can be read at all"
+  let proseChecks : List (String × Option Nat × Nat) := [
+    ("`Current state`: `**N** public theorems are covered`", figBefore docstring "public theorems are covered", pub.size),
+    ("`Current state`: gated row", figAfter docstring "gated (`gatedNames`) | ", gated),
+    ("`Current state`: allowlisted row", figAfter docstring "allowlisted (`generatedAuxAllowlist`) | ", allow),
+    ("definition table: public `def`s row", figAfter docstring "public `def`s (after dropping compiler machinery) | ", defs.size),
+    ("definition table: mentioned row", figAfter docstring "named by a gated theorem's type | ", defs.size - defAllow),
+    ("definition table: `definitionSurfaceAllowlist` row", figAfter docstring "`definitionSurfaceAllowlist` | ", defAllow),
+    ("definition table: silent row", figAfter docstring "| silent | ", 0)
+  ]
+  unless docstring.isEmpty do
+    for (label, found, actual) in proseChecks do
+      match found with
+      | none =>
+          bad := bad.push s!"the header no longer states the {label} in the `**N**` form this arm reads, so the figure is unchecked — restore the form, or delete the figure in favour of a pointer (design D4)"
+      | some stated =>
+          if stated != actual then
+            bad := bad.push s!"{label}: the prose says {stated}, the environment has {actual}"
   if !bad.isEmpty then
     throwError m!"the \"Current state\" table is stale (update it and expected* here):\n{String.join (bad.toList.map fun s => s!"  {s}\n")}"
   logInfo m!"axiom gate: header numbers verified ({expectedPub} = {expectedGated} + {expectedAllow}; defs {expectedDefs} = {expectedMentioned} + {expectedDefAllow})"
@@ -1923,7 +2020,15 @@ run_cmd do
   let mut defs' : Nat := 0
   let mut opaqueCount : Nat := 0
   let mut axioms : Nat := 0
-  let mut machinery : Nat := 0
+  -- **The four machinery kinds are counted separately, not summed** (`docs-truth-closure`
+  -- §2). The header table states `8 / 14 / 8 / 0` and the log printed only their sum
+  -- `30`, so a split that was correct could go wrong one bucket at a time with the sum
+  -- holding. A sum that closes over parts nobody asserts is the shape `basen`'s
+  -- allowlist decomposition had (design D3, `46 + 14` vs `49 + 11`).
+  let mut inds : Nat := 0
+  let mut ctors : Nat := 0
+  let mut recs : Nat := 0
+  let mut quots : Nat := 0
   -- **Global counts, alongside the namespaced ones** (`codec-audit-round-nine` §6.9).
   -- The namespaces are the *decision surface*; the whole environment is the
   -- *denominator*, and the two are now both counted and both printed.
@@ -1959,7 +2064,10 @@ run_cmd do
       | .defnInfo _ => defs' := defs' + 1
       | .opaqueInfo _ => opaqueCount := opaqueCount + 1
       | .axiomInfo _ => axioms := axioms + 1
-      | .inductInfo _ | .ctorInfo _ | .recInfo _ | .quotInfo _ => machinery := machinery + 1
+      | .inductInfo _ => inds := inds + 1
+      | .ctorInfo _ => ctors := ctors + 1
+      | .recInfo _ => recs := recs + 1
+      | .quotInfo _ => quots := quots + 1
   let mut bad : Array String := #[]
   -- The two law-shaped kinds that have no proof body to footprint-check. A non-zero
   -- count is not "a stale table": it is a constant every arm is blind to. Fail and
@@ -1968,8 +2076,68 @@ run_cmd do
     bad := bad.push s!"{opaqueCount} `opaque` public constant(s) in the `Codec`/`Iso` namespaces, {CodecAxioms.constantKindExceptions.getD `opaque 0} recorded — no arm of this gate can footprint-check an `opaque`"
   if CodecAxioms.constantKindExceptions.getD `axiom 0 != axioms then
     bad := bad.push s!"{axioms} `axiom` public constant(s) in the `Codec`/`Iso` namespaces, {CodecAxioms.constantKindExceptions.getD `axiom 0} recorded — an `axiom` is a claim with no proof, so no arm can check it"
+  -- **The census is asserted, not printed** (`docs-truth-closure` §2, spec:
+  -- `codec/axiom-gate` MODIFIED — "a printed figure that a document transcribes").
+  --
+  -- The arm printed `thmInfo` and `defnInfo` for a whole round on the reasoning that a
+  -- researcher wants to see them move. The cost of that choice is on the record: the
+  -- figures were transcribed into the module header and drifted to `771`/`348` against an
+  -- environment of `793`/`353`, because the only consumer of a printed value is a human
+  -- who had already stopped reading the log. So the census asserts, and the header's
+  -- cells are bound to these same constants *by the reader arm* (below), which is what
+  -- makes the two halves of the defect impossible to fix separately (NB-N4).
+  let expectedThm := 793
+  let expectedDef := 353
+  let expectedInduct := 8
+  let expectedCtor := 14
+  let expectedRec := 8
+  let expectedQuot := 0
+  if thms != expectedThm then
+    bad := bad.push s!"census `thmInfo`: constant says {expectedThm}, environment has {thms}"
+  if defs' != expectedDef then
+    bad := bad.push s!"census `defnInfo`: constant says {expectedDef}, environment has {defs'}"
+  if inds != expectedInduct || ctors != expectedCtor || recs != expectedRec || quots != expectedQuot then
+    bad := bad.push s!"census `induct`/`ctor`/`rec`/`quot` split: constants say {expectedInduct}/{expectedCtor}/{expectedRec}/{expectedQuot}, environment has {inds}/{ctors}/{recs}/{quots}"
+  -- **The census table is read, not transcribed** (`docs-truth-closure` §2.2, NB-M2/NB-N4).
+  -- This is the same reader `headerNumbers` uses (`figAfter`), applied to this arm's own
+  -- table, so the printed figures and the prose cells are one derivation. The `447` in
+  -- the `thmInfo` cell is bound by `headerNumbers` (the "Current state" total in the same
+  -- docstring), so it is not re-read here — a second copy of one number in two arms is a
+  -- mirror, and a mirror is the thing that drifts.
+  let docstring ← headerDocstring
+  -- Some cells are `**N**` and some are bare `N` (the `defnInfo` and machinery rows).
+  -- `figAfter` reads `**N**`; `bareAfter` reads the digits that follow the marker up to
+  -- the first non-digit. Two helpers rather than one guessy one, because a helper that
+  -- tries both silently changes which shape it accepted.
+  let bareAfter (marker : String) : Option Nat := Id.run do
+    let parts := String.splitOn docstring marker
+    if parts.length < 2 then return none
+    let ds := parts[1]!.takeWhile Char.isDigit
+    if ds.isEmpty then none else ds.toNat?
+  let censusChecks : List (String × Option Nat × Nat) := [
+    ("census table: `thmInfo` counted cell", figAfter docstring "see the two numbers below | ", thms),
+    ("census table: `defnInfo` cell", bareAfter "the mention proxy | ", defs'),
+    ("census table: `opaqueInfo` cell", figAfter docstring "a non-zero count is loud | ", opaqueCount),
+    ("census table: `axiomInfo` cell", figAfter docstring "`axiomInfo` | **NO, and that is a hole** — printed | ", axioms)
+  ]
+  unless docstring.isEmpty do
+    for (label, found, actual) in censusChecks do
+      match found with
+      | none => bad := bad.push s!"the header no longer states the {label} in the `**N**` form the reader reads, so the figure is unchecked — restore the form, or delete the figure in favour of a pointer"
+      | some stated =>
+          if stated != actual then
+            bad := bad.push s!"{label}: the prose says {stated}, the environment has {actual}"
+    -- The `8 / 14 / 8 / 0` cell is four figures in one row; bind the whole string.
+    let parts := String.splitOn docstring "no body to check | "
+    if parts.length >= 2 then
+      let cell := (String.splitOn parts[1]! "|").head?.getD "" |>.trimAscii.toString
+      let want := s!"{expectedInduct} / {expectedCtor} / {expectedRec} / {expectedQuot}"
+      if cell != want then
+        bad := bad.push s!"census table: the `induct`/`ctor`/`rec`/`quot` cell says `{cell}`, the constants say `{want}`"
+    else
+      bad := bad.push "the header no longer states the `induct`/`ctor`/`rec`/`quot` cell, so its four figures are unchecked"
   if !bad.isEmpty then
-    throwError m!"the gate's universe has a hole — a constant kind it does not walk and does not count:\n{String.join (bad.toList.map fun s => s!"  {s}\n")}"
+    throwError m!"the gate's universe has a hole — a constant kind it does not walk and does not count, or the census table is stale:\n{String.join (bad.toList.map fun s => s!"  {s}\n")}"
   -- **The global half is asserted too, by name list.** Lean's own environment carries
   -- thousands of `opaque`s and twelve `axiom`s, so a bare count is not assertable; what
   -- *is* assertable is that the set of **axioms** reachable in this process is exactly
@@ -1982,7 +2150,7 @@ run_cmd do
   let unexpectedAxioms := globalAxiom.filter fun n => !knownAxioms.contains n
   unless unexpectedAxioms.isEmpty do
     throwError m!"an `axiom` exists that this gate has no arm for and no allowlist entry names: {unexpectedAxioms.toList}. An axiom is a claim with no proof; it cannot enter the universe silently."
-  logInfo m!"axiom gate: constant kinds — thm {thms} (gated + allowlisted), def {defs'} (mention proxy), opaque {opaqueCount} / axiom {axioms} (no arm, must be 0), induct/ctor/rec/quot {machinery} (machinery, not walked); globally {globalOpaque.size} `opaque` and {globalAxiom.size} `axiom`, all of them Lean/stdlib — none authored in `Codec`/`Iso`\naxiom gate: note — `Bench.lean` is an exe root this gate does not import, so its `opaque` `Codec.Bench.cRefByteMany` is outside every arm here by design, not by oversight"
+  logInfo m!"axiom gate: constant kinds — thm {thms} (gated + allowlisted), def {defs'} (mention proxy), opaque {opaqueCount} / axiom {axioms} (no arm, must be 0), induct/ctor/rec/quot {inds}/{ctors}/{recs}/{quots} (machinery, not walked, split asserted); globally {globalOpaque.size} `opaque` and {globalAxiom.size} `axiom`, all of them Lean/stdlib — none authored in `Codec`/`Iso`\naxiom gate: note — `Bench.lean` is an exe root this gate does not import, so its `opaque` `Codec.Bench.cRefByteMany` is outside every arm here by design, not by oversight"
 
 /-- True when `seg` backticks a declaration that exists and is not `selfName`.
 The attribution rule for the stated-footprint check: a docstring that names another
