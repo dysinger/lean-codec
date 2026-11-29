@@ -8,6 +8,11 @@ from a finding and reach a task.
 
 ## The changesets
 
+**Status 2026-11-29: #1 `docs-truth-closure` LANDED and ARCHIVED**
+(`openspec/changes/archive/2026-11-29-docs-truth-closure/`, 17/17). The next change in
+this order is **#2 `codec-consumer-surface`**. `openspec list --json` remains the
+authority on what is open.
+
 | #   | change                        | axis                                        | adds proofs? | gate constants    |
 | --- | ----------------------------- | ------------------------------------------- | ------------ | ----------------- |
 | 1   | `docs-truth-closure`          | a number or sentence nothing reads          | no           | **must not move** |
