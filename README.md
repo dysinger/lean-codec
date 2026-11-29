@@ -1562,9 +1562,13 @@ None of these names a format, an endianness, or a width — they are the shape e
 leaf needs, which is why they belong in core and the leaves do not.
 
 **Their in-tree status, stated precisely so it is not over-read — and the three
-differ.** All three are proved (`[propext, Quot.sound]`-only, `#print axioms` run per
-lemma), but an earlier revision said "**none has an in-tree caller**" and that is
-**false for one of them**:
+differ.** All three are proved, with the footprint **stated per lemma** rather than as
+one blanket claim: `Iso.ofTotal` is `[propext]`-only, while `seqConsumesByte`/
+`isoConsumesByte` and the `decodeWholeOne` pair are `[propext, Quot.sound]`-only. An
+earlier revision called all three "`[propext, Quot.sound]`-only", which is true only in
+the "no more than" sense while this README uses "-only" exclusively two sections up
+(`[S1]`; `docs-truth-closure` PA-N3). An earlier revision also said "**none has an
+in-tree caller**", and that is **false for one of them**:
 
 - **`isoConsumesByte` _is_ called in-tree** — **once**, in
   `Codec/Combinators.lean`'s `countSuccConsumesByte` (whose result then feeds
@@ -1634,7 +1638,7 @@ axiom gate: 143 public definitions covered, 118 mentioned and 25 allowlisted (me
 axiom gate: definitions dropped by the name classifier — 54 removed + 143 kept = 197 candidates, all removals reason-recorded; by pattern (6 of 12 remove exactly one; 0 uncounted): casesOn 8, recOn 8,…
 axiom gate: 12 def-name patterns enumerated, each matching a recorded non-surface declaration; their per-pattern counts are asserted by the def-classifier arm above (54 of 197 candidates removed)
 axiom gate: header numbers verified (447 = 365 + 82; defs 143 = 118 + 25)
-axiom gate: constant kinds — thm 793 (gated + allowlisted), def 353 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 30 (machinery, not walked); globally 1355 `opaque` and…
+axiom gate: constant kinds — thm 793 (gated + allowlisted), def 353 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 8/14/8/0 (machinery, not walked, split asserted); glob…
 axiom gate: stated footprints verified (793 theorem docstrings scanned, 154 mention a footprint spelling; 171 claim site(s) found = 158 checked + 13 skipped as 0 other-theorem + 0 no-owner + 13 `def`-…
 axiom gate: propProjections covers every bare projection (9 listed)
 axiom gate: propProjections entries are all bare projections (9 listed of 12 bare projections in the namespaces; the rest are the `dec`-suffixed three, classified by suffix)
@@ -2092,11 +2096,16 @@ are in the git history if you need to check them.
   which is exactly what the "same lane in the same run" rule three bullets below
   forbids. The orphan is deleted (`codec-audit-round-five` R6-08). The `10.22–11.31×`
   headline is therefore a **lower bound** for a real backtracking codec; the gap to the
-  floor is **19.02–20.93×**, taking all four same-run quotients of the medians
-  (`49.55 / 2.61 = 18.98`, `49.55 / 2.44 = 20.31`, `51.04 / 2.61 = 19.56`,
-  `51.04 / 2.44 = 20.92`; the extreme pair stated is the min and max of those four,
-  computed with `python3` rather than by eye). **Both ends are quotients this run
-  produces**; neither is padded. An earlier revision wrote `~19.6–22.0×`, which excluded
+  floor is **19.02–20.93×**, taking all four same-run quotients of the **unrounded**
+  medians (`49.5547 / 2.6060 = 19.02`, `49.5547 / 2.4382 = 20.32`,
+  `51.0352 / 2.6060 = 19.58`, `51.0352 / 2.4382 = 20.93`; the range's endpoints are the
+  min and max of these four, computed with `python3` rather than by eye). **Both ends are
+  quotients this run produces**; neither is padded. An earlier revision listed the four
+  as `18.98 / 20.31 / 19.56 / 20.92` — derived from the **rounded table cells** — under a
+  range derived from the **unrounded** medians, so the stated range sat outside the span
+  of the numbers printed beside it while the prose claimed they were one derivation (the
+  padded-range defect in its _third_ form, `NB-M3`; `docs-truth-closure` task 1.4). An
+  earlier revision wrote `~19.6–22.0×`, which excluded
   its own endpoints `19.58 < 19.6` and `21.96 < 22.0`, and the form before that,
   `~20–22×`, excluded run 2's quotient outright — the padded-range defect, twice, in
   the paragraph that describes it. The same section's headline had a third instance in
