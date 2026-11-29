@@ -2,71 +2,58 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: six remediation changes are open — **start `docs-truth-closure` task 1.1**
+> ## START HERE: five remediation changes are open — **start `codec-consumer-surface` task 1.1**
 >
 > **Run `openspec list --json` first; it is the authority. This block is the pointer.**
 >
-> ### State at 2026-11-28 (end of session)
+> ### State at 2026-11-29 (end of session — `docs-truth-closure` LANDED and archived)
 >
-> |                    |                                                                               |
-> | ------------------ | ----------------------------------------------------------------------------- |
-> | **open changes**   | **six** — see the order table below; `openspec list --json` is authoritative  |
-> | **validate**       | `openspec validate --all` **17 passed, 0 failed**                             |
-> | **tasks complete** | **0 of 134** across the six — nothing is implemented yet                      |
-> | **next action**    | **`/opsx-apply docs-truth-closure`**, starting at **task 1.1**                |
-> | **the plan**       | `openspec/reviews/BATCH.md` — the order, and why it is not the listing order  |
-> | **the evidence**   | `openspec/reviews/*.md` — five audits; `VERIFICATION.md` is the check on them |
+> |                           |                                                                                          |
+> | ------------------------- | ---------------------------------------------------------------------------------------- |
+> | **open changes**          | **five** — see the order table below; `openspec list --json` is authoritative            |
+> | **archived this session** | `docs-truth-closure` (17/17) → `openspec/changes/archive/2026-11-29-docs-truth-closure/` |
+> | **validate**              | `openspec validate --all` **16 passed, 0 failed**                                        |
+> | **tasks complete**        | **0 of 117** across the five — this batch's first change landed, four to go              |
+> | **next action**           | **`/opsx-apply codec-consumer-surface`**, starting at **task 1.1**                       |
+> | **the plan**              | `openspec/reviews/BATCH.md` — the order, and why it is not the listing order             |
+> | **the evidence**          | `openspec/reviews/*.md` — five audits; `VERIFICATION.md` is the check on them            |
+> | **the gate**              | `codec` **`447 = 365 + 82`**, defs `143`; `basen` **`764 = 704 + 60`**, defs `185`       |
 >
-> ### The six changes, in landing order
+> ### The five remaining changes, in landing order
 >
 > | #   | change                        | tasks | proofs? | gate constants from/to |
 > | --- | ----------------------------- | ----: | ------- | ---------------------- |
-> | 1   | `docs-truth-closure`          |    17 | no      | **must not move**      |
-> | 2   | `codec-consumer-surface`      |    33 | **yes** | `447`/`764` move       |
+> | 2   | `codec-consumer-surface`      |    33 | **yes** | `447`/`764` **move**   |
 > | 3   | `gate-universe-closure`       |    21 | **yes** | move                   |
 > | 4   | `paper-attribution-closure`   |    15 | no      | **must not move**      |
 > | 5   | `performance-honesty`         |    22 | no      | must not move          |
 > | 6   | `codec-diagnostics-and-split` |    26 | **yes** | move                   |
 >
-> **Why this order.** #1 makes each `Axioms.lean` header arm read its own prose, so #2, #3
-> and #6 move gate constants **with a check watching**; landing them first is how a stale
-> number becomes a build failure instead of a stale number. #3 changes one behaviour (the
-> padded base32 block) and must not share a commit with a count. #6 touches every large
-> file and goes last. Full reasons: `openspec/reviews/BATCH.md`.
+> **Why this order.** `docs-truth-closure` (#1) made each `Axioms.lean` header arm **read
+> its own prose**, so #2, #3 and #6 move gate constants **with a check watching**; landing
+> them first is how a stale number becomes a build failure instead of a stale number. #3
+> changes one behaviour (the padded base32 block) and must not share a commit with a count.
+> #6 touches every large file and goes last. Full reasons: `openspec/reviews/BATCH.md`.
 >
-> **Three of the six are prose-and-arms only and MUST NOT move a gate constant.** If a task
-> in #1, #4 or #5 moves `expectedPub`/`expectedDefs`, the task is mis-scoped — those
-> changes add no theorem, and the header states it.
+> **Two of the five are prose-and-arms only and MUST NOT move a gate constant.** If a task
+> in #4 or #5 moves `expectedPub`/`expectedDefs`, the task is mis-scoped — those changes add
+> no theorem, and the header states it. (#1 was the third; it landed without moving them.)
 >
 > ### The next session's first task, exactly
 >
-> **`docs-truth-closure` task 1.1**: add the reader to `codec`'s `headerNumbers`. Measured
-> premises, so they are not re-derived:
+> **`codec-consumer-surface` task 1.1**: add `choiceConsumesByte` to
+> `Codec/Combinators.lean` beside `Rel_choice`, as a structural recursion over `choice`'s
+> own definition. Verify: it compiles, `#print axioms` is `[propext, Quot.sound]`-only, and
+> `decodeWholeOne` applies to a `choice`-built codec that previously needed a hand-written
+> witness.
 >
-> ```
-> $ grep -c 'IO.FS.readFile' Axioms.lean            # -> 0   (codec read no file at all, BEFORE 1.1)
-> $ grep -c 'IO.FS.readFile' ../lean-basen/Axioms.lean  # -> 3 (basen's had the reader)
-> $ sed -n '145,149p' Axioms.lean                   # -> **427** / **345** / **82**  (BEFORE 1.3's fix)
-> $ sed -n '1853,1858p' Axioms.lean                 # -> expectedPub := 447, expectedGated := 365
-> ```
+> **This change DOES move the constants** — `expectedPub`/`expectedDefs` in `codec` and
+> `764`/`187` in `basen` — which is the opposite of `docs-truth-closure`'s invariant. Every
+> new public declaration needs its `#guard_msgs` footprint block **and** its
+> `gatedNames`/`definitionSurfaceAllowlist` entry **in the same commit**.
 >
-> **These four premises are HISTORY as of this change.** Task 1.1 landed the reader, so
-> `grep -c 'IO.FS.readFile' Axioms.lean` is now **non-zero** and the `**427**`/`**345**`
-> in the header are now `**447**`/`**365**`, **read by the arm** rather than transcribed.
-> The block stays because the _premise_ is what a later reader needs: it records that the
-> gate was green through 20 stale theorems, and why (design D1 — each repo had the half the
-> other lacked).
->
-> The prose is **20 theorems stale** and every arm is green, because `codec`'s
-> `headerNumbers` asserts constants and never reads the document that restates them.
-> `basen`'s has the reader and lacks the constants — each repo has the half the other is
-> missing, which is why the fix is symmetric (design D1).
->
-> **The one way this goes wrong:** an arm that cannot find a figure **skips** instead of
-> failing. That is the `blind` vocabulary hole of `codec-audit-round-nine` wearing a new
-> hat, and it reads as green. Design D2 forbids it: a missing figure is a build failure,
-> and the mutation test is to delete `**447**` from the prose and confirm the build says it
-> could not find it — **not** that it passes.
+> **Re-measure, never trust the reviewer:** `choiceConsumesByte` was measured clean by a
+> reviewer; a reviewer's measurement is a hypothesis, and `#print axioms` is the check.
 >
 > ### What the audit found, in one paragraph
 >
@@ -76,6 +63,31 @@ Guidance for AI coding agents working in this repository.
 > substantive finding was one class — a number or a sentence that nothing reads** — plus six
 > missing definitions that would have cost `lean-ip` ~190 lines of glue. The reports are in
 > `openspec/reviews/`; do not re-audit before reading them.
+>
+> ### What `docs-truth-closure` landed, so it is not re-derived
+>
+> - **`codec`'s `headerNumbers` reads its own prose** (`headerDocstring`/`figAfter`/
+>   `figBefore`), and a **missing** figure is a build failure, never a skip. The first
+>   `figBefore` had a vocabulary bug the mutation test caught: on a deleted figure it
+>   reached across a table to a neighbouring row's `**0**`. Requiring the marker to follow
+>   the `**N**` **exactly** is what makes "deleted" mean "not found".
+> - **`codec`'s `ConstantInfo` census asserts** `thmInfo 793`, `defnInfo 353` and the
+>   `induct/ctor/rec/quot 8/14/8/0` split; `machinery` is four counters so a correct sum
+>   cannot hide a wrong bucket.
+> - **`basen`'s gate grew the half it lacked**: the allowlist decomposition is asserted
+>   part-by-part (`49 + 11 = 60` + per-suffix sub-counts), the 7 block extras by cause
+>   (3 + 4), and the def table is **read** rather than transcribed.
+> - **`"go"` is LIVE in `basen`'s `derivedDefPatterns`** — the audit arm named
+>   `B32.brecOn.go` and `B64.brecOn.go` as compiler workers in the def universe, so the def
+>   table moved `187 = 169 + 18` → **`185 = 167 + 18`**. This is a **definition** count;
+>   the theorem count `764` is unchanged. A def-table move is legitimate here; a
+>   `expectedDefs` move is not a theorem move.
+> - **`codec-audit-round-seven` never existed.** Its commits landed straight on `master`
+>   (`086cd9f`, `ed111d3`). `openspec/reviews/round-seven-ids.md` is now the record, and
+>   `checks.reviews` resolves **source** citations in both directions (rows marked `†`/`‡`
+>   are cited from `basen` or a commit message).
+> - **`basen`'s README now documents the numeral layer** (`toNat`/`ofNat`/`numeralText`/
+>   `numeralIso`, the lax/strict fork, `isCanonical`'s backwards-reading name) and varint.
 >
 > ### Things this batch settled, so they are not re-litigated
 >
@@ -848,19 +860,34 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 **Do not record status here — compute it.** The ledger is the source of truth:
 
-| Question                       | Authoritative file                                                                |
-| ------------------------------ | --------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **six open, start `docs-truth-closure`** |
-| Open changes + task counts     | `nix develop --command openspec list --json`                                      |
-| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                   |
-| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`)  |
-| Lessons (not direction)        | `openspec/lean-notes.md`                                                          |
+| Question                       | Authoritative file                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| **What is the task right now** | whatever `openspec list --json` reports; **five open, start `codec-consumer-surface`** |
+| Open changes + task counts     | `nix develop --command openspec list --json`                                           |
+| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                        |
+| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`)       |
+| Lessons (not direction)        | `openspec/lean-notes.md`                                                               |
 
-**Six changes are open as of 2026-11-28, at 0 of 134 tasks** — `openspec validate --all`
-is **17 passed, 0 failed**. They are the remediation batch for the 2026-11-27 audit, and
-the top of this file carries the landing order and the exact next task
-(`docs-truth-closure` 1.1). `openspec/reviews/BATCH.md` has the plan;
+**Five changes are open as of 2026-11-29, at 0 of 117 tasks** — `openspec validate --all`
+is **16 passed, 0 failed**. They are the remaining remediation batch for the 2026-11-27
+audit, and the top of this file carries the landing order and the exact next task
+(`codec-consumer-surface` 1.1). `openspec/reviews/BATCH.md` has the plan;
 `openspec/reviews/VERIFICATION.md` has what was measured and what was refuted.
+
+**The batch's first change landed: `docs-truth-closure` archived 2026-11-29** (17/17) as
+`openspec/changes/archive/2026-11-29-docs-truth-closure/`. It made each `Axioms.lean`
+header arm **read its own prose** (a stale number is now a build failure, and a _missing_
+figure is a failure rather than a skip), made `codec`'s `ConstantInfo` census assert, gave
+`basen` the block-count and decomposition assertions it lacked, corrected the twelve
+measured figures, rewrote `basen`'s README to describe the numeral layer, and recovered
+the dead `codec-audit-round-seven` ids into `openspec/reviews/round-seven-ids.md` (which
+`checks.reviews` now resolves in both directions). It added **no theorem** — the gate
+reads `codec 447 = 365 + 82`, `basen 764 = 704 + 60` before and after. What it did move
+is `basen`'s **definition** count, `187 → 185`, because the audit arm measured `"go"` live:
+`B32.brecOn.go`/`B64.brecOn.go` were compiler workers sitting in the authorial-surface
+universe. The arm did its job: the entry was **live**, and adding it was what surfaced the
+two defs. A def-count move is legitimate in this change; a **theorem**-count move was not,
+and did not happen.
 
 **This section used to say "no change is open, the next work is an owner decision". That
 was true of _which consumer library to build_ and false of the audit — the findings were
@@ -1514,6 +1541,31 @@ most likely source of the next drift.** Round nine's five review passes each fou
 in the previous pass's fixes, and **three were introduced by the fix for the previous
 defect**. Mutation-testing an arm is not optional, and neither is re-reading the sentence
 you wrote about it in the same commit.
+
+### A reader arm: "missing" must be a failure, and the matcher must be adjacent
+
+`docs-truth-closure` closed the class this file had described but not fixed: **a count in
+a document that nothing reads.** `codec`'s `headerNumbers` asserted constants and read no
+file (`grep -c 'IO.FS.readFile' Axioms.lean` → `0`), so its "Current state" table said
+`427 = 345 + 82` against an environment of `447 = 365` for a whole change; `basen`'s read
+its prose but asserted no block count. Each repo had the half the other lacked.
+
+Two rules came out of it, and both are cheap to apply:
+
+- **A figure the arm cannot find is a build failure, not a skip.** A `String.splitOn` that
+  matches nothing returns `[]`, and a loop over `[]` compares nothing and passes. Every
+  extraction helper returns `Option` and every call site treats `none` as `throwError`.
+  This is round nine's `blind` vocabulary hole in a new dress: an arm whose vocabulary
+  silently does not match its document reads exactly like a green one.
+- **Match the figure _adjacent_ to its label, not "the nearest `**N**`".** The first
+  version of `figBefore` took the nearest bolded number before a marker, so on a
+  deliberately deleted figure it reached **across a table boundary** to a neighbouring
+  row's `**0**` and reported "the prose says 0, the environment has 447". Both are
+  failures, but the second message does not say _the figure is gone_, and a matcher that
+  can wander is a vocabulary that can match the wrong thing. Requiring the marker to
+  follow the `**N**` **exactly** is what makes "deleted" mean "not found" — and only the
+  mutation test (delete the figure, confirm the build says it could not find it) finds
+  the difference.
 
 ### The padded range: the specific way a measurement claim goes wrong
 
