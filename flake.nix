@@ -210,9 +210,10 @@
               import re, sys, glob
               files = ["README.md", "Axioms.lean", "flake.nix", "Bench.lean",
                        "scripts/gen-axioms.lean"] + sorted(glob.glob("Codec/*.lean"))
+              texts = {f: open(f).read() for f in files}
               cited = set()
               for f in files:
-                  cited |= set(re.findall(r"review (P[0-9]-[A-Z]+[0-9]+[a-z]?)", open(f).read()))
+                  cited |= set(re.findall(r"review (P[0-9]-[A-Z]+[0-9]+[a-z]?)", texts[f]))
               # The archived path: round nine landed 2026-11-13. This line is the
               # SECOND thing that broke when the change moved (the first was this
               # check itself going red), and it is worth stating: `checks.reviews`
@@ -227,11 +228,46 @@
                   bad.append(f"{c}: cited in the source but has no row in {doc}")
               for t in sorted(tabled - cited):
                   bad.append(f"{t}: listed in {doc} but cited nowhere in the source")
+              # **Round seven's ids, cited from source and docstrings**
+              # (`docs-truth-closure` §5.3, `GC-S7`). The check above scans source
+              # `review P<n>-...` citations against ONE archived ledger. Round seven
+              # was never an archived change — its commits landed straight onto
+              # `master` — so its `GC-nn`/`SHOULD-n`/`N-nn`/`NITPICK-n` ids were cited
+              # from `Axioms.lean`, `Codec/Combinators.lean`, `README.md` and `AGENTS.md`
+              # and resolved NOWHERE. `openspec/reviews/round-seven-ids.md` is the
+              # record; this arm requires every cited id to have a row there, and every
+              # row to be cited. A fabricated id fails the build by name.
+              # `AGENTS.md` is a source of citations too, so it is scanned here.
+              r7files = files + ["AGENTS.md"]
+              r7texts = {f: open(f).read() for f in r7files}
+              r7doc = "openspec/reviews/round-seven-ids.md"
+              r7src = open(r7doc).read()
+              r7cited = set()
+              for f in r7files:
+                  # The id may sit on the next line or after a comma within a short
+                  # window; `R7-nn` is round six's and is excluded here.
+                  for m in re.finditer(r"`codec-audit-round-seven`([\s\S]{0,120})", r7texts[f]):
+                      for mm in re.finditer(r"\b((?:GC|SHOULD|NITPICK|N|H)-[0-9]+)\b", m.group(1)):
+                          r7cited.add(mm.group(1))
+              # A row marked `†` is cited only from `lean-basen`, which this build
+              # cannot read; `‡` is a record with no live citation. Both are exempt
+              # from the "tabled but not cited" direction, not from the other.
+              r7rows = {}
+              for line in r7src.splitlines():
+                  m = re.match(r"^\| `((?:GC|SHOULD|NITPICK|N|H|R7)-[0-9]+)`(\s*(.)?)", line)
+                  if m:
+                      r7rows[m.group(1)] = m.group(3)
+              for c in sorted(r7cited - set(r7rows)):
+                  bad.append(f"{c}: cited as a `codec-audit-round-seven` id in the source but has no row in {r7doc}")
+              exempt = {k for k, mk in r7rows.items() if mk in ("†", "‡")}
+              for t in sorted(set(r7rows) - r7cited - exempt):
+                  bad.append(f"{t}: listed in {r7doc} without a `†`/`‡` marker but cited nowhere in the source")
               if bad:
                   print("reviewer ids do not reconcile:")
                   for b in bad: print("  " + b)
                   sys.exit(1)
               print(f"reviewer ids reconcile: {len(cited)} cited, {len(tabled)} tabled, zero orphans")
+              print(f"round-seven ids reconcile: {len(r7cited)} cited, {len(r7rows)} tabled ({len(exempt)} exempt), zero orphans")
               PY
               touch "$out"
               runHook postBuild
