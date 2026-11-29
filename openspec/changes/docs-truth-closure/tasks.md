@@ -30,7 +30,7 @@ was produced by arms that were never mutated in this direction.
       one digit fails.
 - [ ] 1.4 Delete the figures that no command reproduces (design D4) and replace each
       with a pointer. Verify: `grep` finds no remaining orphans; `openspec validate
-    --all` green.
+--all` green.
 
 ## 2. `codec`: the census asserts, not prints
 
@@ -72,7 +72,7 @@ was produced by arms that were never mutated in this direction.
 
 - [ ] 5.1 Measure whether `codec-audit-round-seven` ever existed
       (`git log --all --diff-filter=D -- '*round-seven*'`, `git log --all -S
-    'round-seven'`). Record the answer here.
+'round-seven'`). Record the answer here.
 - [ ] 5.2 Per design D5: recover the change into the archive, **or** rewrite the five
       citations to an id that resolves. Verify: `grep -rn 'round-seven'` in both repos
       returns only ids that `ls openspec/changes/archive/` satisfies.

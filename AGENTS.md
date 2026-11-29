@@ -2,81 +2,102 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: no open change — next work is an **owner decision**
+> ## START HERE: six remediation changes are open — **start `docs-truth-closure` task 1.1**
 >
 > **Run `openspec list --json` first; it is the authority. This block is the pointer.**
 >
-> ### State at 2026-11-27 (end of session)
+> ### State at 2026-11-28 (end of session)
 >
-> |                  |                                                                   |
-> | ---------------- | ----------------------------------------------------------------- |
-> | **open changes** | **none** — `openspec list --json` reports `changes: []`           |
-> | **validate**     | `openspec validate --all` **11 passed, 0 failed**                 |
-> | **last change**  | `basen-consumer-surface` **archived** (16/16), specs synced first |
-> | **next action**  | an owner decision. This block names none and does not guess one.  |
+> |                    |                                                                               |
+> | ------------------ | ----------------------------------------------------------------------------- |
+> | **open changes**   | **six** — see the order table below; `openspec list --json` is authoritative  |
+> | **validate**       | `openspec validate --all` **17 passed, 0 failed**                             |
+> | **tasks complete** | **0 of 134** across the six — nothing is implemented yet                      |
+> | **next action**    | **`/opsx-apply docs-truth-closure`**, starting at **task 1.1**                |
+> | **the plan**       | `openspec/reviews/BATCH.md` — the order, and why it is not the listing order  |
+> | **the evidence**   | `openspec/reviews/*.md` — five audits; `VERIFICATION.md` is the check on them |
 >
-> `basen-consumer-surface` is archived as
-> `openspec/changes/archive/2026-11-27-basen-consumer-surface/`. Its delta was **synced
-> before archiving** (this repo `36488a1`), which is why `openspec archive` reported
-> `specsUpdated: false` — nothing was left to apply. `spec/basen` is 19 requirements /
-> 75 scenarios; the merge was **120 insertions, 0 deletions**.
+> ### The six changes, in landing order
 >
-> ### The one thing the sync taught, because it will happen again
+> | #   | change                        | tasks | proofs? | gate constants from/to |
+> | --- | ----------------------------- | ----: | ------- | ---------------------- |
+> | 1   | `docs-truth-closure`          |    17 | no      | **must not move**      |
+> | 2   | `codec-consumer-surface`      |    33 | **yes** | `447`/`764` move       |
+> | 3   | `gate-universe-closure`       |    21 | **yes** | move                   |
+> | 4   | `paper-attribution-closure`   |    15 | no      | **must not move**      |
+> | 5   | `performance-honesty`         |    22 | no      | must not move          |
+> | 6   | `codec-diagnostics-and-split` |    26 | **yes** | move                   |
 >
-> **A merge that copies whole requirement blocks copies the delta's section header with
-> the last block.** The delta's `## ADDED Requirements` line landed in the main spec, and
-> every requirement after it sat outside `## Requirements` — invisible to `validate`,
-> `list` and `archive`. `openspec validate --all` caught it as a **failure**, not a
-> warning (1 failed). Re-run validate after every hand-driven sync, not only after archive.
+> **Why this order.** #1 makes each `Axioms.lean` header arm read its own prose, so #2, #3
+> and #6 move gate constants **with a check watching**; landing them first is how a stale
+> number becomes a build failure instead of a stale number. #3 changes one behaviour (the
+> padded base32 block) and must not share a commit with a count. #6 touches every large
+> file and goes last. Full reasons: `openspec/reviews/BATCH.md`.
 >
-> ### What `basen-consumer-surface` established — do not re-derive
+> **Three of the six are prose-and-arms only and MUST NOT move a gate constant.** If a task
+> in #1, #4 or #5 moves `expectedPub`/`expectedDefs`, the task is mis-scoped — those
+> changes add no theorem, and the header states it.
 >
-> **1. D2 is settled by the types.** The padded pair gets a `RunThenTail`, **not** a `Run`,
-> and the reason is the **codomain**: `Run.decodeFull` over a `List UInt8` element returns
-> `Option (List (List UInt8))` — a list of blocks — while every base returns
-> `Option (List UInt8)`. Fields are **flattened** (`elem`/`step`/`tail`/`htail`/`arity`); a
-> nested `blocks : Run α` field does not reduce under `rfl`, and a structure _extending_
-> `Run` inherits the projection unchanged. Both equality laws are `intro n s; rfl`.
+> ### The next session's first task, exactly
 >
-> **2. D3 is settled, and the answer was already in this repo.** The contract is the
-> **`some`-form** over two named predicates (`isCanonical`, `isDigitsOnly`); the original
-> biconditional is false on `"007"`. **`isCanonical 10 "007"` is `false`** — a canonical
-> representative is a _fixed point_ of `trimFor`, and `"007"`/`" 7"` collapse _to_ the
-> canonical form rather than being it. `README.md`'s `[S7]` and the live spec's "Three
-> spellings are one value" scenario both say so. A session stopped twice to ask about
-> this; **do not** — grep the repo's own authority documents first.
+> **`docs-truth-closure` task 1.1**: add the reader to `codec`'s `headerNumbers`. Measured
+> premises, so they are not re-derived:
 >
-> **3. Every number you write comes from a command you ran, and derive byte vectors with
-> `String.toList`.** `[32,53,55]` is `" 57"`, not `" 7"` (`[32,55]`). The failure mode this
-> repo records is not a false theorem — it is a true theorem beside a false sentence.
+> ```
+> $ grep -c 'IO.FS.readFile' Axioms.lean            # -> 0   (codec reads no file at all)
+> $ grep -c 'IO.FS.readFile' ../lean-basen/Axioms.lean  # -> 3 (basen's has the reader)
+> $ sed -n '145,149p' Axioms.lean                   # -> **427** / **345** / **82**
+> $ sed -n '1853,1858p' Axioms.lean                 # -> expectedPub := 447, expectedGated := 365
+> ```
 >
-> **4. The findings that are reusable beyond this change:**
+> The prose is **20 theorems stale** and every arm is green, because `codec`'s
+> `headerNumbers` asserts constants and never reads the document that restates them.
+> `basen`'s has the reader and lacks the constants — each repo has the half the other is
+> missing, which is why the fix is symmetric (design D1).
 >
-> - **`RunThenTail.encode` is the block layer**, as `Run.encode` is; there is no `rel`
->   counterpart and none is claimed.
-> - **`Perm` on a `List` leaks `Classical.choice` under `decide`** — that is why
->   `allInstances_cover` is an equality against the literal. The generic row is in the
->   `lean` skill's §2b leak catalogue.
-> - **Two enumerated lists need a cross-list law.** Deleting the `b32` entry leaves the
->   padded list's `_members` true; only `allInstances_cover` and the `_length` literal refuse.
-> - **A `Bool`-valued predicate is how you make an `Option`/`match`-shaped `Prop` decidable:**
->   `isCanonical 10 […] = false` closes by `decide` where `trimFor 10 […] = some […]` does not.
->   Generic version in the `lean` skill §5b; do not reach for `native_decide`.
+> **The one way this goes wrong:** an arm that cannot find a figure **skips** instead of
+> failing. That is the `blind` vocabulary hole of `codec-audit-round-nine` wearing a new
+> hat, and it reads as green. Design D2 forbids it: a missing figure is a build failure,
+> and the mutation test is to delete `**447**` from the prose and confirm the build says it
+> could not find it — **not** that it passes.
 >
-> ### After this change
+> ### What the audit found, in one paragraph
+>
+> Five reviewers audited both repos on 2026-11-27. **No soundness defect**: no
+> `Classical.choice` leak, no `sorry`, no `native_decide`, and every one of ~65 footprint
+> claims matched except `Iso.ofTotal` (`[propext]`, not `[propext, Quot.sound]`). **Every
+> substantive finding was one class — a number or a sentence that nothing reads** — plus six
+> missing definitions that would have cost `lean-ip` ~190 lines of glue. The reports are in
+> `openspec/reviews/`; do not re-audit before reading them.
+>
+> ### Things this batch settled, so they are not re-litigated
+>
+> - **`UX-9` is decided by measurement** (`openspec/reviews/UX-9-DECISION.md`). The
+>   reviewer's proposed `Codec.mapInput` **is provable** and is **not** the fix: it widens
+>   the accepted **value** set and normalises every `seq` branch. The answer is `Normal` at
+>   the **field**, closing in `codec-consumer-surface` §6.
+> - **D2/D3 of `basen-consumer-surface` stay settled** — `RunThenTail` for the padded pair
+>   (codomain reason), and `isCanonical` meaning a _fixed point_, so `isCanonical 10 "007"`
+>   is `false`. Both are in the archived ledger and in `README.md` `[S7]`.
+> - **`Perm` on a `List` leaks `Classical.choice` under `decide`** — generic row in the
+>   `lean` skill §2b.
+>
+> ### Standing rules that this batch made load-bearing
+>
+> - **Every number you write comes from a command you ran**, and derive byte vectors with
+>   `String.toList` (`[32,53,55]` is `" 57"`, not `" 7"`). The defect class here is a true
+>   theorem beside a false sentence; the audit found twelve of them behind a green gate.
+> - **A check that has not been mutated is not a check**, and a check that cannot find its
+>   input must **fail**, not skip.
+> - **Never restamp a performance table from a loaded host.** The audit ran at load ~51 and
+>   quoted no absolute cell; `performance-honesty` decides what to do about it.
+>
+> ### After this batch
 >
 > The downstream libraries are **`lean-ip`** (RFC 3986/4291) and **`lean-text`** (UTF-8),
-> then a varint/protobuf layer. None exists yet; `../lean-*` is `lean-codec`, `lean-basen`,
-> `lean-nix-flake-template` and nothing else. `basen-consumer-surface` exists precisely to
-> close the interface gap those consumers would otherwise hit, and it has now landed and
-> archived — so the precondition this repo set for starting them is **met**. **Which one to
-> start, and whether to start one at all, is an owner decision; this block does not name
-> one.** Measured reason for care: the last downstream port (`lean-basen`, 2026-10-18) was
-> followed by **26 more `codec` changes**.
->
-> **Deliberately out of scope in `basen-consumer-surface`** and not to be added back: a
-> probe of `takeWhile` vs UTF-8, or of `alt` vs an IPv6 grammar. Those belong to the
-> consumer that hits them.
+> then a varint layer. `codec-consumer-surface` is the change that closes the interface gap
+> they would otherwise hit; **do not start a consumer before it lands**, and the choice of
+> which one is an owner decision this file does not make.
 >
 > ---
 >
@@ -812,18 +833,25 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 **Do not record status here — compute it.** The ledger is the source of truth:
 
-| Question                       | Authoritative file                                                               |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **`changes: []` — an owner decision**   |
-| Open changes + task counts     | `nix develop --command openspec list --json`                                     |
-| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                  |
-| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`) |
-| Lessons (not direction)        | `openspec/lean-notes.md`                                                         |
+| Question                       | Authoritative file                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| **What is the task right now** | whatever `openspec list --json` reports; **six open, start `docs-truth-closure`** |
+| Open changes + task counts     | `nix develop --command openspec list --json`                                      |
+| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                   |
+| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`)  |
+| Lessons (not direction)        | `openspec/lean-notes.md`                                                          |
 
-**No change is open as of 2026-11-27** — `openspec list --json` reports `changes: []` and
-`openspec validate --all` is **11 passed, 0 failed**. The next work is an **owner
-decision**; the top of this file names the candidates (`lean-ip`, `lean-text`, a varint
-layer) and refuses to pick one.
+**Six changes are open as of 2026-11-28, at 0 of 134 tasks** — `openspec validate --all`
+is **17 passed, 0 failed**. They are the remediation batch for the 2026-11-27 audit, and
+the top of this file carries the landing order and the exact next task
+(`docs-truth-closure` 1.1). `openspec/reviews/BATCH.md` has the plan;
+`openspec/reviews/VERIFICATION.md` has what was measured and what was refuted.
+
+**This section used to say "no change is open, the next work is an owner decision". That
+was true of _which consumer library to build_ and false of the audit — the findings were
+already measured and scoped, and presenting them as a decision point left 134 tasks'
+worth of verified work on the table.** The distinction to keep: product direction is the
+owner's; converting a finished audit into changesets is not.
 
 `basen-consumer-surface` **archived 2026-11-27** (16/16) as
 `openspec/changes/archive/2026-11-27-basen-consumer-surface/`, **synced before archiving**

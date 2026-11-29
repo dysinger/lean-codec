@@ -84,7 +84,7 @@ load stated. Rereading a loaded run as a stamp is the defect this change exists 
 ## 5. Integration
 
 - [ ] 5.1 Full recipe in both repos: `lake build`, `lake build bench`, `openspec validate
-    --all`, `nix build .#checks.aarch64-darwin.{formatting,bench,gate-lines}`. Verify:
+--all`, `nix build .#checks.aarch64-darwin.{formatting,bench,gate-lines}`. Verify:
       green, with the counts quoted.
 - [ ] 5.2 `checks.gate-lines` regenerated if any quoted gate line moved. Verify: green
       without hand-editing.

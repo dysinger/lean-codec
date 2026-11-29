@@ -86,7 +86,7 @@ split**, because "a pure move is invisible to the gate" is a claim to test.
 ## 8. Integration
 
 - [ ] 8.1 Full recipe in both repos: `lake build`, `lake build bench`, `openspec validate
-  --all`, `nix build .#checks.aarch64-darwin.{formatting,bench,gate-lines}`. Verify:
+--all`, `nix build .#checks.aarch64-darwin.{formatting,bench,gate-lines}`. Verify:
       green, counts quoted.
 - [ ] 8.2 Re-run the `lean-ip` probes from `openspec/reviews/api-consumer-fit.md`'s appendix
       and count the glue. Verify: recorded; compare with `codec-consumer-surface` §6.2.

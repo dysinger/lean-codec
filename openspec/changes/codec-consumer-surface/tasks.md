@@ -70,7 +70,7 @@ delta and this change live in `lean-codec`. Commit per section.
       the line count that justified it.
 - [ ] 4.2 Add `readNumeralDigits b hi ds` — 1..`hi` digits, alphabet-only, no
       canonicality rule — with the `some`-form contract. Verify: `readNumeralDigits 16 4
-  "0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
+"0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
 - [ ] 4.3 Add `readNumeralNat b hi n ds` with an inclusive value bound, returning
       `Option (Fin (n+1))`. Verify: `"255"` yields `some`, `"256"` rejects on the bound,
       `"010"` rejects on canonicality.
@@ -111,7 +111,7 @@ in the library states or supplies.
 - [ ] 6.1 Move `upperByte`/`upperBytes` from `basen` to `codec` (a `codec`-level byte-wise
       normaliser) with re-export from `basen`, so `basen`'s imports are unchanged. Verify:
       both repos build; `upperBytes`'s laws still hold where they were; `[propext,
-    Quot.sound]`-only.
+Quot.sound]`-only.
 - [ ] 6.2 Add the fixed-width `Normalizer (Bytes n) (map upperByte)` and state
       `Normal.lean`'s **per-field** use in "What this layer does NOT do" — the mixed
       grammar as the worked example (a hex group normalised, a hostname leg not). Verify:
