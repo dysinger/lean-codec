@@ -200,9 +200,17 @@ was produced by arms that were never mutated in this direction.
       the build with "GC-99: cited as a `codec-audit-round-seven` id in the source but has
       no row".
 
-- [ ] 6.1 Full recipe in both repos: `lake build` green with the gate lines quoted,
+- [x] 6.1 Full recipe in both repos: `lake build` green with the gate lines quoted,
       `openspec validate --all`, `nix build .#checks.aarch64-darwin.formatting`. Verify:
       the theorem counts are **unchanged** (`447`/`764`) — this change cannot move them.
+      **DONE.** `codec`: `lake build` 15 jobs, `447 = 365 + 82`, defs `143 = 118 + 25`,
+      census `thm 793 / def 353 / induct-ctor-rec-quot 8/14/8/0`. `basen`: `lake build`
+      31 jobs, `764 = 704 + 60`, defs `185 = 167 + 18` (moved by §3.4's live `"go"`
+      discovery: two `brecOn.go` workers left the def universe — this is a **definition**
+      count, not a theorem count, and the task's `764` is unchanged). `openspec validate
+  --all` → **17 passed, 0 failed**. `codec` checks `formatting`/`values`/`gate-lines`/
+      `mirror`/`weaknesses`/`reviews` all PASS; `basen` `lean` (sandboxed `lake build`)
+      and `formatting` PASS.
 - [ ] 6.2 Sync the delta, re-run the scenario diff, archive per the workflow.
 
 ---
