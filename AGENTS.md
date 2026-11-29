@@ -2123,8 +2123,22 @@ the required order in the later change's `tasks.md`.
   seams) that used to live in the skill's Append; the skill points here. Read it
   when a proof involves this library's own primitives, and add to it — not to the
   global skill — when the lesson only makes sense knowing this library. It holds
-  **lessons, not direction**: 57 of its entries are also still in the skill, which
-  `tasks.md` 7.4 tracks closing. Do not add a new entry to both files.
+  **lessons, not direction**. **Do not add a new entry to both files**, and do not
+  quote a duplicate count from memory.
+
+  **`AGENTS.md` said "57 of its entries are also still in the skill, which `tasks.md`
+  7.4 tracks closing" — and both halves were wrong.** Task 7.4 closed on 2026-11-02 in
+  `codec-review-remediation`: it measured **8** word-for-word duplicates (not 57) and
+  corrected the two _note files_' headers. It did not touch this sentence, so the
+  "57" and the "still open" survived four weeks in the file that documents the
+  rule against exactly this. Re-measured 2026-11-29 (after a session that briefly added
+  three generic entries here that belonged only in the skill, and moved them out):
+  246 entries here, 100 in `SKILL.md`, **6** matching on a whitespace-normalised
+  400-character body — the same 6 the session began with, and close to the 2026-11-02
+  reading of 8. All three counts are lower bounds. **There is no open task to
+  close here**: the split is done, and the skill genuinely holds its own generic half
+  (the alternative, a repo-single-home and a skill of one pointer, is not wanted).
+
 - Lean PR/convention/proof/MWE skills: `lean-pr`, `lean-bisect`, `lean-proof`,
   `lean-mwe`, `mathlib-build`, `mathlib-pr`, `mathlib-review`, `nightly-testing`,
   `lean4-setup` (all under the `leanprover` skill family).
