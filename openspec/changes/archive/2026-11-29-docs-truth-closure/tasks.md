@@ -208,10 +208,28 @@ was produced by arms that were never mutated in this direction.
       31 jobs, `764 = 704 + 60`, defs `185 = 167 + 18` (moved by §3.4's live `"go"`
       discovery: two `brecOn.go` workers left the def universe — this is a **definition**
       count, not a theorem count, and the task's `764` is unchanged). `openspec validate
-  --all` → **17 passed, 0 failed**. `codec` checks `formatting`/`values`/`gate-lines`/
+--all` → **17 passed, 0 failed**. `codec` checks `formatting`/`values`/`gate-lines`/
       `mirror`/`weaknesses`/`reviews` all PASS; `basen` `lean` (sandboxed `lake build`)
       and `formatting` PASS.
-- [ ] 6.2 Sync the delta, re-run the scenario diff, archive per the workflow.
+- [x] 6.2 Sync the delta, re-run the scenario diff, archive per the workflow.
+      **DONE**, and the archive's own findings table then caught two rows left
+      **unclosed**, which is why they are recorded here rather than deleted from it:
+      **`GC-N3`** — `basen`'s "Seven of the 30 new `gatedNames` entries" stated two
+      counts neither derivable from the tree; the _distinction_ (axiom-free blocks ≠
+      axiom-free gated names) is kept, the figures removed, per design D4.
+      **`PA-N6`** — the five `PAPER.md:NNN` citations all resolve but nothing asserts
+      them; `README.md`'s citation convention now says the `§` reference is the citation
+      and a line number is a convenience pointer, which is the stable form the finding
+      asked for. Both re-verified: `codec` `lake build` 15 jobs, `basen` 31 jobs.
+      **DONE.** `openspec archive docs-truth-closure --yes` reported `specsUpdated: true`,
+      `added: 1, modified: 2, removed: 0`, archived as
+      `openspec/changes/archive/2026-11-29-docs-truth-closure`. The scenario diff was run
+      **before** the archive and re-checked after: `codec/axiom-gate` 48 → 50 scenarios
+      (one MODIFIED requirement, 2 → 4, a strict superset), `codec/docs-conformance`
+      7 → 13 (+4 for the ADDED requirement, +2 for the MODIFIED one's 1 → 3), **0 live
+      scenarios removed** in either file (`git diff openspec/specs/ | grep '^-####
+Scenario'` → empty). `openspec validate --all` → **16 passed, 0 failed** (the change
+      itself is no longer a separate item).
 
 ---
 
