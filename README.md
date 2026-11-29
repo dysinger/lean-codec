@@ -70,7 +70,12 @@ correct for its own package.
 
 Section numbers below refer to the paper's own sectioning as reproduced in
 `PAPER.md` (the paper uses a mix of `§n` and `§n.m`; where a fact lives in a
-subsection we cite the subsection).
+subsection we cite the subsection). **The `§` reference is the citation; a
+`PAPER.md:NNN` line number beside it is a convenience pointer and nothing asserts it**
+(`docs-truth-closure` PA-N6). `PAPER.md` is a vendored artefact, and no check reads
+it, so a line number is only as good as the vendored copy — the five cited ranges
+resolved when this note was written, but the section reference is the part that
+survives a `PAPER.md` edit. Cite `§`; use the line number to find it, not to hold it.
 
 ### Departures (observable-semantics changes)
 
