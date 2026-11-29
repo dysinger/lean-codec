@@ -3,11 +3,16 @@
 **This change adds proofs, so the gate discipline is complete:** every new public
 declaration needs its `#guard_msgs` footprint block **and** its
 `gatedNames`/`definitionSurfaceAllowlist` entry **in the same commit**. The constants
-`expectedPub`/`expectedDefs` (codec) and `764`/`187` (basen) **will** move — that is
+`expectedPub`/`expectedDefs` (codec) and `764`/`185` (basen) **will** move — that is
 expected, and it is the opposite of `docs-truth-closure`'s invariant.
 
-**Land `docs-truth-closure` first.** It makes each header arm read its own prose; this
-change then moves the numbers with a check watching them.
+**`docs-truth-closure` has landed** (archived 2026-11-29), so each header arm now **reads
+its own prose**: this change moves the numbers **with a check watching**, and a stale
+figure in the header is a build failure rather than a silent one. Two current values to
+read from the gate, not from this line: `codec` `447 = 365 + 82` / defs `143`; `basen`
+`764 = 704 + 60` / defs **`185`** (the `187` this file used to cite was `basen`'s def
+count before `docs-truth-closure` §3.4's live `"go"` discovery removed two compiler
+workers from the def universe — a def-count move, not a theorem move).
 
 **Every new law is `#print axioms`-checked and must be `[propext, Quot.sound]`-only.**
 `choiceConsumesByte` was measured clean by the reviewer; re-measure, do not trust it.
