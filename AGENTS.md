@@ -2,58 +2,101 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: five remediation changes are open — **start `codec-consumer-surface` task 1.1**
+> ## START HERE: five remediation changes open — **§1 of `codec-consumer-surface` is DONE; start §2**
 >
 > **Run `openspec list --json` first; it is the authority. This block is the pointer.**
 >
-> ### State at 2026-11-29 (end of session — `docs-truth-closure` LANDED and archived)
+> ### State at 2026-11-29 (end of session — `codec-consumer-surface` §1 LANDED unarchived)
 >
-> |                           |                                                                                          |
-> | ------------------------- | ---------------------------------------------------------------------------------------- |
-> | **open changes**          | **five** — see the order table below; `openspec list --json` is authoritative            |
-> | **archived this session** | `docs-truth-closure` (17/17) → `openspec/changes/archive/2026-11-29-docs-truth-closure/` |
-> | **validate**              | `openspec validate --all` **16 passed, 0 failed**                                        |
-> | **tasks complete**        | **0 of 117** across the five — this batch's first change landed, four to go              |
-> | **next action**           | **`/opsx-apply codec-consumer-surface`**, starting at **task 1.1**                       |
-> | **the plan**              | `openspec/reviews/BATCH.md` — the order, and why it is not the listing order             |
-> | **the evidence**          | `openspec/reviews/*.md` — five audits; `VERIFICATION.md` is the check on them            |
-> | **the gate**              | `codec` **`447 = 365 + 82`**, defs `143`; `basen` **`764 = 704 + 60`**, defs `185`       |
+> |                         |                                                                                                      |
+> | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+> | **open changes**        | **six** — the five below plus `codec-manyupto-consumesbyte`; `openspec list --json` is authoritative |
+> | **landed this session** | `codec-consumer-surface` **§1 only** (tasks 1.1–1.4 + the gate fix); the change is **unarchived**    |
+> | **validate**            | `openspec validate --all` **17 passed, 0 failed**                                                    |
+> | **next action**         | **`/opsx-apply codec-consumer-surface`**, starting at **task 2.1**                                   |
+> | **the gate**            | `codec` **`451 = 369 + 82`**, defs `143 = 118 + 25`; `basen` **`764 = 704 + 60`**, defs `185`        |
+> | **the plan**            | `openspec/reviews/BATCH.md`; **and `codec-manyupto-consumesbyte/tasks.md` §4 for archive order**     |
 >
-> ### The five remaining changes, in landing order
+> ### What landed this session, so it is not re-derived
 >
-> | #   | change                        | tasks | proofs? | gate constants from/to |
-> | --- | ----------------------------- | ----: | ------- | ---------------------- |
-> | 2   | `codec-consumer-surface`      |    33 | **yes** | `447`/`764` **move**   |
-> | 3   | `gate-universe-closure`       |    21 | **yes** | move                   |
-> | 4   | `paper-attribution-closure`   |    15 | no      | **must not move**      |
-> | 5   | `performance-honesty`         |    22 | no      | must not move          |
-> | 6   | `codec-diagnostics-and-split` |    26 | **yes** | move                   |
+> **`codec-consumer-surface` §1 (tasks 1.1–1.5) is implemented, committed, and green; the
+> change is deliberately NOT archived** because §2–§7 are still open. Read `tasks.md`
+> before implementing anything else in it.
 >
-> **Why this order.** `docs-truth-closure` (#1) made each `Axioms.lean` header arm **read
-> its own prose**, so #2, #3 and #6 move gate constants **with a check watching**; landing
-> them first is how a stale number becomes a build failure instead of a stale number. #3
-> changes one behaviour (the padded base32 block) and must not share a commit with a count.
-> #6 touches every large file and goes last. Full reasons: `openspec/reviews/BATCH.md`.
+> - `choiceConsumesByte` — the witness `decodeWholeOne`/`decodeWhole` need for an
+>   alternation. **Written with `by induction`, not equation-compiler recursion at the
+>   `List` argument** — the latter elaborates to a `List.brecOn`-rooted body that the
+>   gate's projection classifier mis-read as a bare projection (which would have
+>   allowlisted it and un-gated it). See `P1` below.
+> - `not_optionalConsumesByte` and `not_manyUpTo_consumesByte` — the two negatives.
+> - `countZero_decode` — the antecedent of the second, and a **`rfl`-derived restatement**;
+>   its docstring says so rather than pretending to be a law.
+>
+> ### `P1` — the gate hole, and why its fix is DEAD CODE
+>
+> `CodecAxioms.isBareProj` classified a `List.brecOn`-rooted structural recursion as a bare
+> projection. `isValueRecursion` now excludes `brecOn`/`recOn`/`rec`/`casesOn`/`fix`/`below`
+> at the **root** of a body. **Measured: 260 bodies match the names, 14 bare projections
+> exist, 0 are hidden.** But because §1 then wrote the theorem as `by induction`, the
+> exclusion currently reclassifies **0 theorems** — it is **dead code**, documented as such
+> (same shape as `Codec.Nat.eq_irrel`'s classifier exemption). Its only observed trigger was
+> the spelling §1 no longer uses.
+>
+> ### `UX-5b` — a premise in the batch was FALSE, and it is now corrected
+>
+> `codec-consumer-surface` §1 asserted in its spec delta, design D1 **and** task 1.2 that
+> `ConsumesByte (manyUpTo n p)` is false at `n = 0` and true for `1 ≤ n`. **It is false at
+> every `n`:** `List.range (n + 1)` starts at **`0`**, so `count 0 p` — which decodes the
+> empty list **in place** — is a member of the `choice` at every bound.
+> `not_manyUpTo_consumesByte` states it, and the consequence is larger than the bound:
+> **`decodeWholeOne`/`decodeWhole` are unreachable for `manyUpTo` at every `n`**; a
+> whole-input bounded repetition wants `count n p` or a run value. All three documents are
+> corrected in the working tree (`codec-manyupto-consumesbyte`).
+>
+> **Two claims made _during_ this session that were WRONG** — recorded so they are not
+> re-derived from a stale summary:
+>
+> 1. **"`omega` is broken for `<` on `Nat`." False.** `omega` is sound and works
+>    (`example (n : Nat) : (0:Nat) < n + 1 := by omega` passes). The confusion came from
+>    authoring **false** goals (`(0 : Nat) < n + 1 → False`) and reading the refusal as a
+>    toolchain defect. **A tactic refusing a false goal is a tactic working.**
+> 2. **`manyUpTo_consumesByte_of_pos` was reported as "proved and compiling". It was never
+>    in the tree** — lost in an edit, and described from scratch state. Worse, had it
+>    landed it would have made the build derive `False`. **Verify a theorem exists with
+>    `grep`, never from your memory of a scratch file.**
+>
+> ### The landing order now
+>
+> | #   | change                        |       tasks | proofs? | gate constants    |
+> | --- | ----------------------------- | ----------: | ------- | ----------------- |
+> | 1   | `codec-consumer-surface`      | 33 (5 done) | **yes** | move              |
+> | 2   | `codec-manyupto-consumesbyte` |           4 | **yes** | move              |
+> | 3   | `gate-universe-closure`       |          21 | **yes** | move              |
+> | 4   | `paper-attribution-closure`   |          15 | no      | **must not move** |
+> | 5   | `performance-honesty`         |          22 | no      | must not move     |
+> | 6   | `codec-diagnostics-and-split` |          26 | **yes** | move              |
+>
+> **The next session's first task, exactly: `codec-consumer-surface` task 2.1** — add
+> `decodeWholeOne_encodeWhole` to `Codec/Packed.lean`, the law `Bench.lean` checks at run
+> time, as a theorem. **Read `tasks.md` first**: §1's rows are ticked, and two of the
+> batch's own documents (the spec delta and D1) were corrected this session, so a stale
+> copy of either will mislead.
+>
+> **`codec-manyupto-consumesbyte` archives with `codec-consumer-surface`, and its
+> `tasks.md` §4 has the order** — both deltas ADD the same requirement, so archiving one
+> before the other is a validation failure in one direction and a dropped scenario in the
+> other. Do not archive either alone.
 >
 > **Two of the five are prose-and-arms only and MUST NOT move a gate constant.** If a task
 > in #4 or #5 moves `expectedPub`/`expectedDefs`, the task is mis-scoped — those changes add
-> no theorem, and the header states it. (#1 was the third; it landed without moving them.)
+> no theorem, and the header states it.
 >
-> ### The next session's first task, exactly
->
-> **`codec-consumer-surface` task 1.1**: add `choiceConsumesByte` to
-> `Codec/Combinators.lean` beside `Rel_choice`, as a structural recursion over `choice`'s
-> own definition. Verify: it compiles, `#print axioms` is `[propext, Quot.sound]`-only, and
-> `decodeWholeOne` applies to a `choice`-built codec that previously needed a hand-written
-> witness.
->
-> **This change DOES move the constants** — `expectedPub`/`expectedDefs` in `codec` and
-> `764`/`187` in `basen` — which is the opposite of `docs-truth-closure`'s invariant. Every
-> new public declaration needs its `#guard_msgs` footprint block **and** its
-> `gatedNames`/`definitionSurfaceAllowlist` entry **in the same commit**.
->
-> **Re-measure, never trust the reviewer:** `choiceConsumesByte` was measured clean by a
-> reviewer; a reviewer's measurement is a hypothesis, and `#print axioms` is the check.
+> **Every change here that adds a proof DOES move the constants.** Every new public
+> declaration needs its `#guard_msgs` footprint block **and** its
+> `gatedNames`/`definitionSurfaceAllowlist` entry **in the same commit**, and the header
+> table, the `ConstantInfo` census, `expectedFootprintCounts` and
+> `expectedVocabularyCounts` all move with it. `lake build` names each one that is stale —
+> that is the arm working, not a regression.
 >
 > ### What the audit found, in one paragraph
 >
@@ -1152,6 +1195,47 @@ file does not guess it. When one is chosen, author it as a new change under
 a template to resume.
 
 ### Traps that have actually cost sessions here
+
+- **`List.range (n + 1)` starts at `0`, not `1`, and reading it as `1 .. n` produced a
+  FALSE premise in three documents at once.** `manyUpTo n p` is
+  `choice ((List.range (n + 1)).map (fun k => count k p))`, so `count 0 p` is a member at
+  **every** `n`; `count 0 p` decodes the empty list **in place**, so
+  `ConsumesByte (manyUpTo n p)` is false at every `n` and **no** bound repairs it. A spec
+  scenario, a design decision and a task all said "false at `n = 0`, true for `1 ≤ n`"
+  and asked for a witness carrying that hypothesis — and proving it at any `n` would have
+  made the build derive `False`. Found 2026-11-29 by **attempting the proof the plan
+  asked for**, which is the argument for implementing before re-reading the design. The
+  general rule: **when a plan hands you a hypothesis, check the hypothesis is not the
+  thing that is wrong.**
+
+- **`omega` is not broken; a tactic refusing a FALSE goal is a tactic working.** A session
+  burned hours on "`omega` cannot handle `<` on `Nat`", from goals like
+  `example (n : Nat) (h : (0:Nat) < n + 1) : False := by omega`. That goal is **false** —
+  `0 < n + 1` holds for every `n` — and `omega` correctly refused it;
+  `example (n : Nat) : (0:Nat) < n + 1 := by omega` passes. **If a tactic refuses, check
+  the goal's truth value before checking the tactic.** The same session then reported a
+  theorem as "proved and compiling" that had been lost in an edit: **`grep` for a
+  declaration before claiming it exists**, never reason from a scratch file you remember.
+
+- **A gate's projection classifier reads the body's HEAD, so it mis-reads a structural
+  recursion written to the equation compiler.** A theorem spelled
+  `∀ (ps : List _), … | [], _ => … | p :: ps, h => …` elaborates to a body rooted at
+  `List.brecOn`, which `isBareProj` took for a projection constant — so the arm demanded
+  the theorem be **allowlisted**, i.e. removed from the gated universe. Two lessons:
+  **write such theorems with `by induction`** (a body the classifier reads correctly, and
+  no gate change needed), and **when an arm fires on a new declaration, decide whether
+  the arm or the classification is wrong** — here the arm was right to fire and the
+  classification was wrong. `CodecAxioms.isValueRecursion` states the exclusion; measured,
+  it hides **0 of 14** real projections.
+
+- **Removing a `bvar`/`fvar` leaf from a projection predicate looks correct and is
+  refuted by the validity arm.** `isProjOfHyp` admits bare `bvar`/`fvar` leaves; they look
+  like they would admit `fun x => x` (which `isProjConst` already rejects), but what they
+  actually admit is the **selection** `fun hal => hal.1`. Dropping them cost five
+  declarations their classification in one build: `CandAligned_fst`, `CandAligned_at`,
+  `packedCands_mem`, `Iso.apply_eq_some_of_unapply`, `Iso.unapply_eq_some_of_apply`.
+  **Every gate predicate has a two-sided arm for a reason — mutate it and let both arms
+  speak before changing it.**
 
 - **A "total fallback = the input" is the natural total endofunction and it can be
   semantically wrong.** `normF b ds := (trimFor b ds).getD ds` reads as the obvious way to
