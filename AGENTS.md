@@ -2215,13 +2215,15 @@ the required order in the later change's `tasks.md`.
   `codec-review-remediation`: it measured **8** word-for-word duplicates (not 57) and
   corrected the two _note files_' headers. It did not touch this sentence, so the
   "57" and the "still open" survived four weeks in the file that documents the
-  rule against exactly this. Re-measured 2026-11-29 (after a session that briefly added
-  three generic entries here that belonged only in the skill, and moved them out):
-  246 entries here, 100 in `SKILL.md`, **6** matching on a whitespace-normalised
-  400-character body — the same 6 the session began with, and close to the 2026-11-02
-  reading of 8. All three counts are lower bounds. **There is no open task to
-  close here**: the split is done, and the skill genuinely holds its own generic half
-  (the alternative, a repo-single-home and a skill of one pointer, is not wanted).
+  rule against exactly this. Re-measured 2026-11-29 (twice: once after a session that
+  briefly added three generic entries here that belonged only in the skill, and again at
+  the end of the session that added three library entries here and two generic ones to
+  the skill): **246** entries here, **102** in `SKILL.md`, **6** matching on a
+  whitespace-normalised 400-character body — unchanged across both measurements, and
+  close to the 2026-11-02 reading of 8. All three counts are lower bounds. **There is
+  no open task to close here**: the split is done, and the skill genuinely holds its own
+  generic half (the alternative, a repo-single-home and a skill of one pointer, is not
+  wanted).
 
 - Lean PR/convention/proof/MWE skills: `lean-pr`, `lean-bisect`, `lean-proof`,
   `lean-mwe`, `mathlib-build`, `mathlib-pr`, `mathlib-review`, `nightly-testing`,
