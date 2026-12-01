@@ -40,12 +40,31 @@ It is missing because `choice` was added as a convenience and nothing had yet ne
 decode one **whole**. This is the smallest change in the batch and it is the one that
 decides whether a consumer reaches `decodeWholeOne` or `decodeFullArray`.
 
-**The negative facts are part of the deliverable.** `ConsumesByte (manyUpTo 0 p)` is
-`false` (the `count 0` arm consumes nothing) and `ConsumesByte (optional p)` is `false`.
-Stating them as `¬` theorems with the repair hypothesis (`1 ≤ n`) is what stops a
-consumer from spending a session trying to prove a falsehood. **An absence that is
-documented is a fact; an absence that is silent is a trap** — and the trap is the one
-that cost this reviewer four compile cycles.
+**The negative facts are part of the deliverable.** `ConsumesByte (optional p)` is
+`false`, and so is `ConsumesByte (manyUpTo n p)` **for every `n`** — not merely at
+`n = 0`. Stating them as `¬` theorems is what stops a consumer from spending a session
+trying to prove a falsehood. **An absence that is documented is a fact; an absence that
+is silent is a trap** — and the trap is the one that cost this reviewer four compile
+cycles.
+
+**Correction, measured 2026-11-29 (see `codec-manyupto-consumesbyte`).** An earlier
+revision of this decision said `ConsumesByte (manyUpTo 0 p)` is false "and true for
+`1 ≤ n`", and asked for a witness carrying that hypothesis. **There is no such bound.**
+`manyUpTo n p` is `choice ((List.range (n + 1)).map (fun k => count k p))` and
+`List.range (n + 1)` starts at `0` for every `n`, so the `count 0` member — which decodes
+the empty list **in place** — is present at every bound:
+
+```lean
+theorem not_manyUpTo_consumesByte {α : Type} (p : Codec α) (n : Nat) :
+    ¬ ConsumesByte (manyUpTo n p)     -- `[propext, Quot.sound]`-only
+```
+
+So the task is a `¬` theorem at all `n`, not an `iff`, and the consequence is worth
+stating plainly: **`manyUpTo` is unreachable from `decodeWholeOne`/`decodeWhole` at every
+`n`**, and a consumer wanting a whole-input bounded repetition uses `count n p` (which
+draws `countSuccConsumesByte`, for `1 ≤ n`) or a run value. This is the repository's own
+defect class — a true theorem beside a false sentence — and it sat in this design, the
+spec delta and task 1.2 simultaneously, which is why the fix is its own change.
 
 ### D2 — The roundtrip law goes at the pair a consumer runs, not at the interpreter's pair
 

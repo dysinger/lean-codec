@@ -15,9 +15,11 @@ octet, an IPv6 group or a UTF-8 lead class was **undecodable whole-input by the 
 decoder** — while `decodeFullArray`, which needs no witness, accepts it and commits to
 the first candidate. The library therefore made the incorrect path the compilable one.
 
-A combinator for which the positive fact is **false** SHALL state the counterexample and
-the precondition that repairs it, so a caller learns the bound from the library rather
-than from a failed proof.
+A combinator for which the positive fact is **false** SHALL state the counterexample, so
+a caller learns the bound from the library rather than from a failed proof. Where **no**
+`n` repairs it, the library SHALL say that too: a false statement with a missing
+hypothesis and a false statement with no repair are different facts, and only the first
+has a precondition to state.
 
 #### Scenario: An alternation is decodable whole-input
 
@@ -27,13 +29,18 @@ than from a failed proof.
   `decodeWholeOne` applies, and no hand-written witness is needed. The witness is a
   direct recursion over `choice`'s own definition, `[propext, Quot.sound]`-only.
 
-#### Scenario: A bounded repetition's witness has a lower bound, stated
+#### Scenario: A bounded repetition has no witness at any bound
 
 - **WHEN** a consumer asks for `ConsumesByte (manyUpTo n p)`
-- **THEN** the library states that the fact is **false at `n = 0`** (the `count 0` arm
-  consumes nothing) and true for `1 ≤ n`, as a theorem carrying that hypothesis. A
-  caller who assumes the witness without the bound gets a false statement, not a
-  missing library, and the library says so.
+- **THEN** the library states that the fact is **false at every `n`**, as a theorem
+  (`¬ ConsumesByte (manyUpTo n p)`, no hypothesis). `manyUpTo n p` is
+  `choice ((List.range (n + 1)).map (fun k => count k p))`, and `List.range (n + 1)`
+  starts at `0` for every `n`, so `count 0 p` — which decodes the empty list **in
+  place** — is a member of the `choice` at every `n`. There is therefore **no** `1 ≤ n`
+  boundary: the `count 0` arm is present at every bound, and a caller who assumes a
+  witness without checking gets a false statement, not a missing library. A caller
+  needing a whole-input bounded repetition uses `count n p` (which does consume, for
+  `1 ≤ n`) or the run values.
 
 #### Scenario: A combinator with no witness says so
 
@@ -235,12 +242,13 @@ statement.
 - **THEN** the composition is invertible and `choiceConsumesByte` supplies the witness
   its whole-input decoder needs, so composition and whole-input decoding agree.
 
-#### Scenario: A bounded repetition states its lower bound
+#### Scenario: A bounded repetition states that no witness exists
 
-- **WHEN** a composition uses `manyUpTo n p`
-- **THEN** the library's stated precondition (`1 ≤ n`) is available where the
-  composition is assembled, so a consumer cannot assemble a composition whose witness
-  does not exist.
+- **WHEN** a composition reaches for `manyUpTo n p`
+- **THEN** the library states, at the definition and as a theorem, that **no** `n` gives
+  a `ConsumesByte` witness — so a consumer learns at assembly time that a whole-input
+  repetition needs `count n p` or a run value instead, rather than discovering it by
+  attempting a proof that cannot close.
 
 #### Scenario: An existing law's statement is unchanged
 

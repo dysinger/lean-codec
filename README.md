@@ -1561,10 +1561,23 @@ every downstream leaf codec was otherwise blocked:
 | ----------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | a total-bijection `Iso` constructor | writing a leaf's `law` by hand, in `UInt8`/`UInt16`/`UInt32` coercion lemmas                 | `Iso.ofTotal f g hgf hfg` — law discharged from two round-trip equations                                                                                                                                                                                                        |
 | `ConsumesByte` for `seq`/`iso`      | every composed codec proved productivity by hand (`lean-basen` does exactly this, per block) | `seqConsumesByte`, `isoConsumesByte`                                                                                                                                                                                                                                            |
+| `ConsumesByte` for `choice`         | an alternation was **undecodable whole-input** by the correct decoder (`decodeWholeOne`), while the head-committing trap (`decodeFullArray`) accepted it | `choiceConsumesByte`; and the two **negatives**, stated so the bound is learnable without compiling: `not_optionalConsumesByte`, `not_manyUpTo_consumesByte`                                                                                                                    |
 | a single-value decode entry point   | a leaf author could only decode a _repetition_; `decodeOne` is committed-choice and unwired  | `decodeWholeOne` / `decodeWholeOneBytes`; `decodeWholeOne_eq` ties the **`Array`** entry point to the specification, and `decodeWholeOneBytes_eq` (`rfl`) bridges the `Bytes` one to it — the two **compose** to a `Bytes`-level statement, which is not itself a named theorem |
 
 None of these names a format, an endianness, or a width — they are the shape every
 leaf needs, which is why they belong in core and the leaves do not.
+
+**`ConsumesByte` is not derivable for every combinator, and the two that fail do not
+fail the same way.** `optional p` never consumes, at every `p`, because its `pure none`
+branch leaves the buffer untouched — no hypothesis repairs that. `manyUpTo n p` never
+consumes **at every `n`**, and the reason is a one-character detail worth knowing:
+`manyUpTo n p` is `choice ((List.range (n + 1)).map (fun k => count k p))` and
+`List.range (n + 1)` starts at **`0`**, so `count 0 p` — which decodes the empty list in
+place — is a member of the `choice` at every bound. There is therefore no `1 ≤ n`
+repair, and `decodeWholeOne`/`decodeWhole` are unreachable for `manyUpTo` entirely: a
+whole-input bounded repetition wants `count n p` or a run value. Both facts are `¬`
+theorems (`not_optionalConsumesByte`, `not_manyUpTo_consumesByte`), because an absence
+that is silent is a trap and an absence that is documented is a fact.
 
 **Their in-tree status, stated precisely so it is not over-read — and the three
 differ.** All three are proved, with the footprint **stated per lemma** rather than as
@@ -1637,14 +1650,14 @@ elision is stated rather than assumed.
 <!-- BEGIN GENERATED gate-lines -->
 
 ```
-axiom gate: 365 public theorems covered (0 explicit exclusion(s))
-axiom gate: 447 public theorems partitioned, 365 gated and 82 allowlisted
+axiom gate: 369 public theorems covered (0 explicit exclusion(s))
+axiom gate: 451 public theorems partitioned, 369 gated and 82 allowlisted
 axiom gate: 143 public definitions covered, 118 mentioned and 25 allowlisted (mention proxy)
 axiom gate: definitions dropped by the name classifier — 54 removed + 143 kept = 197 candidates, all removals reason-recorded; by pattern (6 of 12 remove exactly one; 0 uncounted): casesOn 8, recOn 8,…
 axiom gate: 12 def-name patterns enumerated, each matching a recorded non-surface declaration; their per-pattern counts are asserted by the def-classifier arm above (54 of 197 candidates removed)
-axiom gate: header numbers verified (447 = 365 + 82; defs 143 = 118 + 25)
-axiom gate: constant kinds — thm 793 (gated + allowlisted), def 353 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 8/14/8/0 (machinery, not walked, split asserted); glob…
-axiom gate: stated footprints verified (793 theorem docstrings scanned, 154 mention a footprint spelling; 171 claim site(s) found = 158 checked + 13 skipped as 0 other-theorem + 0 no-owner + 13 `def`-…
+axiom gate: header numbers verified (451 = 369 + 82; defs 143 = 118 + 25)
+axiom gate: constant kinds — thm 800 (gated + allowlisted), def 353 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 8/14/8/0 (machinery, not walked, split asserted); glob…
+axiom gate: stated footprints verified (800 theorem docstrings scanned, 158 mention a footprint spelling; 175 claim site(s) found = 162 checked + 13 skipped as 0 other-theorem + 0 no-owner + 13 `def`-…
 axiom gate: propProjections covers every bare projection (9 listed)
 axiom gate: propProjections entries are all bare projections (9 listed of 12 bare projections in the namespaces; the rest are the `dec`-suffixed three, classified by suffix)
 axiom gate: footprint labels — 9 emitted by the classifier, all 9 declared, all 9 classified, and all 9 classes exercised in BOTH directions by a semantics-written probe (so a right-key/wrong-class re…

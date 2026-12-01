@@ -28,9 +28,13 @@ delta and this change live in `lean-codec`. Commit per section.
       as a structural recursion over `choice`'s own definition. Verify: it compiles,
       `#print axioms` is `[propext, Quot.sound]`-only, and `decodeWholeOne` applies to a
       `choice`-built codec that previously needed a hand-written witness.
-- [ ] 1.2 Add `manyUpTo_consumesByte_iff` (or the pair `…_of_one_le` / `…_false_at_zero`)
-      stating that the fact is false at `n = 0` and true for `1 ≤ n`. Verify: the
-      `n = 0` arm is a theorem, not a comment.
+- [ ] 1.2 Add `not_manyUpTo_consumesByte {α} (p : Codec α) (n : Nat) :
+      ¬ ConsumesByte (manyUpTo n p)` — a `¬` theorem at **every** `n`, with no
+      hypothesis. Verify: it compiles `[propext, Quot.sound]`-only, and deriving
+      `False` from it together with any claimed `…_of_one_le` is possible, which is
+      why there is no `_of_one_le` to write. **The premise this task was authored on
+      was false** and is corrected by `codec-manyupto-consumesbyte`; read that change
+      before implementing.
 - [ ] 1.3 Record at `optional`/`maybe` that no `ConsumesByte` holds, as a `¬` theorem or
       a docstring plus a `#guard_msgs`-checked absence. Verify: a consumer reading the
       declaration learns the bound without compiling.
@@ -151,7 +155,8 @@ Quot.sound]`-only.
 
 | id             | what                                                                               | task                                                          |
 | -------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `UX-5`         | `ConsumesByte (choice ps)` absent, so the correct decoder is unreachable           | 1.1–1.4                                                       |
+| `UX-5`         | `ConsumesByte (choice ps)` absent, so the correct decoder is unreachable           | 1.1, 1.3–1.4                                                  |
+| `UX-5b`        | `manyUpTo` has **no** `ConsumesByte` at any `n`, so `decodeWholeOne` is unreachable for it entirely — found by attempting 1.2, corrected in `codec-manyupto-consumesbyte` | 1.2 |
 | `UX-7`/`UX-16` | no roundtrip law at the wired surface; the gap is documented, not closed           | 2.1–2.4                                                       |
 | `UX-4`         | the inverse of `toNat` is not exported; a numeral `Iso.law` is unprovable          | 5.1                                                           |
 | `UX-3`         | `numeralText` imposes decimal canonicality on every radix; `"0007"` rejected at 16 | 4.2–4.5                                                       |
