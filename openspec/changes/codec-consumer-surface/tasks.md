@@ -24,25 +24,31 @@ delta and this change live in `lean-codec`. Commit per section.
 
 ## 1. `codec`: make the correct decoder reachable
 
-- [ ] 1.1 Add `choiceConsumesByte` to `Codec/Combinators.lean` beside `Rel_choice`,
+- [x] 1.1 Add `choiceConsumesByte` to `Codec/Combinators.lean` beside `Rel_choice`,
       as a structural recursion over `choice`'s own definition. Verify: it compiles,
       `#print axioms` is `[propext, Quot.sound]`-only, and `decodeWholeOne` applies to a
       `choice`-built codec that previously needed a hand-written witness.
-- [ ] 1.2 Add `not_manyUpTo_consumesByte` (`¬ ConsumesByte (manyUpTo n p)`) — a `¬`
+      **Landed as a `by induction`, not equation-compiler arms** — the latter elaborates
+      to a `List.brecOn` body the gate mis-classifies (`P1`, `codec-manyupto-consumesbyte`).
+- [x] 1.2 Add `not_manyUpTo_consumesByte` (`¬ ConsumesByte (manyUpTo n p)`) — a `¬`
       theorem at **every** `n`, with no
       hypothesis. Verify: it compiles `[propext, Quot.sound]`-only, and deriving
       `False` from it together with any claimed `…_of_one_le` is possible, which is
       why there is no `_of_one_le` to write. **The premise this task was authored on
       was false** and is corrected by `codec-manyupto-consumesbyte`; read that change
       before implementing.
-- [ ] 1.3 Record at `optional`/`maybe` that no `ConsumesByte` holds, as a `¬` theorem or
+- [x] 1.3 Record at `optional`/`maybe` that no `ConsumesByte` holds, as a `¬` theorem or
       a docstring plus a `#guard_msgs`-checked absence. Verify: a consumer reading the
       declaration learns the bound without compiling.
-- [ ] 1.4 Extend `README.md:1548`'s primary-combinator table with `choice` and the two
+- [x] 1.4 Extend `README.md:1548`'s primary-combinator table with `choice` and the two
       negatives, and mutation-test the completeness claim if one is asserted. Verify: the
       table is exhaustive over the library's own combinators or says which are absent.
-- [ ] 1.5 Pin 1.1–1.3 (blocks + `gatedNames`) and re-derive the gate constants. Verify:
+- [x] 1.5 Pin 1.1–1.3 (blocks + `gatedNames`) and re-derive the gate constants. Verify:
       `lake build` green; delete one `gatedNames` entry and confirm it fails naming it.
+      **Landed: gate `451 = 369 + 82`, defs `143 = 118 + 25`.** The deletion probe WAS run:
+      removing `Codec.choiceConsumesByte` from `gatedNames` fails the build with _both_
+      "theorems not pinned by this gate" and "public theorems in NEITHER the gated set nor
+      the allowlist", so the pin is load-bearing in both directions.
 
 ## 2. `codec`: the roundtrip at the wired surface
 
