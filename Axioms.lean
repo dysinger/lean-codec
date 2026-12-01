@@ -40,7 +40,7 @@ counted. That sentence was false. What is now true, and asserted by the
 
 | `ConstantInfo` constructor | in the universe? | count today |
 | --- | --- | --- |
-| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **793** counted, **447** in the universe |
+| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **800** counted, **451** in the universe |
 | `defnInfo` | **yes** — the mention proxy | 353 |
 | `opaqueInfo` | **NO, and that is a hole** — printed, so a non-zero count is loud | **0** |
 | `axiomInfo` | **NO, and that is a hole** — printed | **0** |
@@ -142,11 +142,11 @@ failure mode. **It is not soundness.**
 
 ## Current state
 
-**447** public theorems are covered, by a partition with no third route:
+**451** public theorems are covered, by a partition with no third route:
 
 | side | count | what it is |
 | --- | --- | --- |
-| gated (`gatedNames`) | **365** | footprint pinned by `#print axioms` |
+| gated (`gatedNames`) | **369** | footprint pinned by `#print axioms` |
 | allowlisted (`generatedAuxAllowlist`) | **82** | not a law; reason recorded in place |
 | un-gated and unlisted | **0** | a build failure, by construction |
 
@@ -157,12 +157,12 @@ Gated footprint distribution — **generated** from the same `collectAxioms` res
 
 | footprint | count |
 | --- | --- |
-| `[propext, Quot.sound]` | 230 |
+| `[propext, Quot.sound]` | 234 |
 | `[propext]` | 100 |
 | `[Quot.sound]` | 7 |
 | axiom-free | 28 |
 | anything else | 0 |
-| **total** | **365** |
+| **total** | **369** |
 
 `[propext, Classical.choice, Quot.sound]` rows: **0** — every gated law is
 inside the discipline.
@@ -449,13 +449,85 @@ partial def isProjOfHyp (env : Environment) (e : Expr) : Bool :=
             | some src => isProjOfHyp env src
     | _ => false
 
+/-- **Recursion machinery rooted at the *value* level** — `P1`, found by
+`codec-manyupto-consumesbyte` §1 and closed there.
+
+`List.brecOn`, `WellFounded.fix` and their kin are what a **structural recursion written
+to the equation compiler** elaborates to. A `theorem … : ∀ (ps : List _), … | _ => …`
+whose proof recurses on `ps` has a body rooted at `List.brecOn`; it is
+
+* **not** a projection — it is a by-`cases` induction over a *value*, which is how Lean
+  writes any `fun (ps : List _) => match ps with …`;
+* **not** law-*shaped* either — the compiler's `_f` helper closures are bound by `let`
+  and have no name, so `isRenamedSafe` has nothing to check and nothing is
+  `computeUnsafe`.
+
+Without this exclusion the gate's **completeness** arm demanded that such a theorem be
+allowlisted as a projection — i.e. removed from the gated universe with no `#print
+axioms` check. The arm firing was the arm working; the *classification* was wrong.
+
+**The envelope is measured in both directions**, per this file's own rule that an
+exclusion is a filter and a filter needs a denominator
+(`scratch/q5-names.lean`, 2026-11-29):
+
+| quantity | value |
+| --- | --- |
+| bodies in the `Codec`/`Iso` namespaces whose peeled head matches the six names | **260** |
+| bare projections in those namespaces | **14** |
+| **real projections this exclusion hides** | **0** |
+
+**Measured status: the exclusion is currently DEAD CODE, and the measurement is the
+finding.** On today's tree (`scratch/mut-brecon.lean`), **0** theorems are reclassified
+by it: every body whose head matches the six names also fails `isProjConst` for another
+reason. Its only observed trigger was the equation-compiler spelling of
+`choiceConsumesByte`, which `codec-manyupto-consumesbyte` §2.1 then wrote as a `by
+induction` instead — for reasons unrelated to this check, and with the consequence that
+the exclusion now guards against a spelling nothing in the tree uses.
+
+That is the same shape as `Codec.Nat.eq_irrel`'s classifier exemption, which this file
+already documents as dead-but-kept. The choice was to **keep it and say so**, because
+the theorem that first exposed the hole WAS the tree's spelling until §2.1 rewrote it,
+and the next author writing `∀ (ps : List _), … | _ => …` will produce exactly that body
+again. Delete it only together with a statement that the `brecOn` spelling is
+unsupported; do not delete it because no test fires.
+
+**The exclusion is at the root of the *value*, not inside `isProjOfHyp`**, and that
+placement is load-bearing: a value-level recursion nested *inside* a projection handoff
+is still the projection it is, so only a body whose **own** head is the recursion is
+excluded.
+
+**A related change was tried and REFUTED**, recorded so it is not retried: dropping the
+`bvar`/`fvar` leaves from `isProjOfHyp` (on the reasoning that a bare `fun x => x` is
+vacuously a "projection of a hypothesis"). The **validity** arm rejected it in one build
+— see the note on the `bvar`/`fvar` leaves below.
+
+Blind spots and the reason `firstExplicitIdx` replaces `args.getLast?` are in the section
+docstring above. -/
+def isValueRecursion (e : Expr) : Bool :=
+  let (h, _) := appSpine (peelLamsMdata e)
+  match h with
+  | .const c _ => ["brecOn", "recOn", "rec", "casesOn", "fix", "below"].contains c.getString!
+  | _ => false
+
 /-- **The one definition of "this body is a bare projection"**, read by both the
 completeness arm and the validity arm. Before this, a name list was the only mechanism;
 now the mechanism is structural and the list is what the mechanism demands.
 
-Blind spots and the reason `firstExplicitIdx` replaces `args.getLast?` are in the section
-docstring above. -/
+**The `bvar`/`fvar` leaves in `isProjOfHyp` are load-bearing, and removing them was
+REFUTED.** They look like they would admit `fun x => x`, but a *bare* `fun x => x` never
+reaches them: `isProjConst` requires the head to have a `proj` body, and a `.bvar` has no
+head constant. What they admit is the **selection** `fun hal => hal.1`, whose body is
+`And.left` applied to an `fvar`. Removing them (attempted in
+`codec-manyupto-consumesbyte` §1, on the reasoning above) was refuted **by the validity
+arm, in one build**, on exactly the five selections this list exists for:
+
+    Codec.CandAligned_fst, Codec.CandAligned_at, Codec.packedCands_mem,
+    Iso.apply_eq_some_of_unapply, Iso.unapply_eq_some_of_apply
+
+Reverted. A refuted change is a result: the leaves are not decoration, and the
+`isValueRecursion` exclusion above is the *only* one this arm needed. -/
 def isBareProj (env : Environment) (e : Expr) : Bool :=
+  if isValueRecursion e then false else
   match peelLamsMdata e with
   | .proj _ _ _ => true
   | _ =>
@@ -1246,6 +1318,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.cast_fin_symm_val
   ,`Codec.cast_fin_val
   ,`Codec.cast_fun_apply
+  ,`Codec.choiceConsumesByte
   ,`Codec.commitRemainder_spec
   ,`Codec.concat_assoc
   ,`Codec.concat_eq_splice
@@ -1257,6 +1330,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.countLength
   ,`Codec.countSuccConsumesByte
   ,`Codec.countToRelRepeat
+  ,`Codec.countZero_decode
   ,`Codec.count_succ
   ,`Codec.cursor_bridge
   ,`Codec.decodeArrayFast_eq
@@ -1408,6 +1482,8 @@ def gatedNames : List Lean.Name := [
   ,`Codec.nil_append_toList
   ,`Codec.not_firstResult_counterexample
   ,`Codec.not_lengthDet_alignedNotLengthDetWitness
+  ,`Codec.not_manyUpTo_consumesByte
+  ,`Codec.not_optionalConsumesByte
   ,`Codec.not_productive_pure
   ,`Codec.ofFn_concat
   ,`Codec.ofFn_shifted
@@ -1910,12 +1986,12 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 447
+  let expectedPub := 451
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
-  let expectedGated := 365
+  let expectedGated := 369
   let expectedAllow := 82
   let expectedDefs := 143
   let expectedMentioned := 118
@@ -2086,7 +2162,7 @@ run_cmd do
   -- who had already stopped reading the log. So the census asserts, and the header's
   -- cells are bound to these same constants *by the reader arm* (below), which is what
   -- makes the two halves of the defect impossible to fix separately (NB-N4).
-  let expectedThm := 793
+  let expectedThm := 800
   let expectedDef := 353
   let expectedInduct := 8
   let expectedCtor := 14
@@ -2277,7 +2353,7 @@ There are three numbers, not one, and they move for **different** reasons:
 
 Update all three **together with the log line**, and read the log for the current values
 rather than trusting these constants. -/
-def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (158, 154, 0, 0, 13)
+def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (162, 158, 0, 0, 13)
 
 /-- **The footprint vocabulary: ONE list, in matching order, read by everything.**
 
@@ -2535,7 +2611,7 @@ when they disagree, so a spelling removed from the vocabulary fails as a **blind
 count rather than as a mystery. Deleting one is the mutation test: remove
 `` "`[propext]" `` from `footprintClaimPhrases` and the arm fails naming the docstrings
 that spelling was reading. -/
-def expectedVocabularyCounts : Nat × Nat × Nat := (144, 0, 145)
+def expectedVocabularyCounts : Nat × Nat × Nat := (148, 0, 149)
 
 /-- The allowlisted theorems' footprint decomposition, **asserted term by term**.
 
@@ -3615,6 +3691,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.cast_fun_apply' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Codec.cast_fun_apply
+/-- info: 'Codec.choiceConsumesByte' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.choiceConsumesByte
 /-- info: 'Codec.commitRemainder_spec' does not depend on any axioms -/
 #guard_msgs in
 #print axioms Codec.commitRemainder_spec
@@ -3648,6 +3727,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.countToRelRepeat' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Codec.countToRelRepeat
+/-- info: 'Codec.countZero_decode' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.countZero_decode
 /-- info: 'Codec.count_succ' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Codec.count_succ
@@ -4101,6 +4183,12 @@ why it was fixed instead of documented.
 /-- info: 'Codec.not_lengthDet_alignedNotLengthDetWitness' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.not_lengthDet_alignedNotLengthDetWitness
+/-- info: 'Codec.not_manyUpTo_consumesByte' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.not_manyUpTo_consumesByte
+/-- info: 'Codec.not_optionalConsumesByte' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.not_optionalConsumesByte
 /-- info: 'Codec.not_productive_pure' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Codec.not_productive_pure
