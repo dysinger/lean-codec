@@ -204,7 +204,15 @@ empty list**, and `decodeOne` over a `manyUpTo` always yields `[]` — which is
 exactly the failure mode `[D3]` describes for committed choice, reintroduced here in
 a derived value rather than in the relation. This is not a defect in `manyUpTo` (its
 denotation is the full backtracking union, `Rel_manyUpTo`); it is a property a caller
-must know before choosing `decodeOne` as its decoder. -/
+must know before choosing `decodeOne` as its decoder.
+
+**And it is not decodable *whole-input* either, at any `n`.** `List.range (n+1)` starts at
+`0`, so `count 0 p` — which decodes the empty list in place — is a member of the `choice`
+at every `n`; therefore `ConsumesByte (manyUpTo n p)` is false at every `n`
+(`not_manyUpTo_consumesByte`), so `decodeWhole`/`decodeWholeOne` cannot take it. A
+whole-input bounded repetition wants `count n p` (which consumes for `1 ≤ n`,
+`countSuccConsumesByte`) or a run value (`relRepeat`/`decodeRepeat`). This is a fact
+about the *range*, not about `n`: there is no lower bound that repairs it. -/
 def manyUpTo {α : Type} (n : Nat) (p : Codec α) : Codec (List α) :=
   choice ((List.range (n + 1)).map (fun k => count k p))
 
@@ -455,6 +463,138 @@ theorem Rel_choice {α : Type} (ps : List (Codec α)) (x : α) {n : Nat} (s : By
         · subst d'
           exact Or.inl hd'
         · exact Or.inr ⟨d', hmem, hd'⟩
+
+/-! ## `ConsumesByte` for the derived combinators
+
+`ConsumesByte` is the witness `decodeWhole`/`decodeWholeOne`/`decodeRepeat` take as a
+parameter. Every `Codec` **constructor** has one (`byte`, `satisfy`, `alt`, `empty`,
+`seq`, `iso` — see `Codec/Decode.lean` and `Codec/Sound.lean`), and `pure`'s absence is
+their complement. The derived combinators are where a consumer actually writes a
+grammar, and there the story was incomplete: `choice` had **no** theorem, so the natural
+alternation description of an IPv4 octet, an IPv6 group or a UTF-8 lead class was
+undecodable by the proved one-answer decoder while `decodeFullArray` — the
+head-committing trap (`README.md`, "Do not use `decodeFullArray` for full
+consumption") — accepted it. **The library made the incorrect decoder the compilable
+one.**
+
+This section supplies `choice`'s witness, and states the two **negative** facts beside
+it, because an absence that is documented is a fact while an absence that is silent is
+a trap. The two negatives have different shapes and the difference is the point:
+`optional`'s is a per-`p` fact with no repair, and `manyUpTo`'s is a fact about the
+**range**, not about `n`. -/
+
+/-- **`choice` of consumers consumes** — the productivity witness that makes a
+`choice`-built description decodable by `decodeWholeOne`/`decodeWhole`.
+
+A structural recursion over `choice`'s own definition (`choice [] = Codec.empty`,
+`choice (p :: ps) = Codec.alt p (choice ps)`), so the two arms are that definition's two
+arms: `[]` has no result to bound, and `p :: ps` decodes by list **concatenation** —
+`decode (p | choice ps) s = decode p s ++ decode (choice ps) s` — so a membership in the
+union is a membership in one side, and that side's witness supplies the bound.
+
+The `∀ p ∈ ps` hypothesis is the honest form; `List.Forall` is equivalent and the two
+should not both exist.
+
+**Written as `by induction`, not as equation-compiler recursion at the `List` argument,
+on purpose.** The latter elaborates to a `List.brecOn`-rooted body, which the axiom
+gate's projection classifier mis-read (see `CodecAxioms.isValueRecursion`, and
+`codec-manyupto-consumesbyte` `P1`); the `by` form compiles to a body the gate classifies
+correctly with no exclusion needed for *this* declaration.
+
+`[propext, Quot.sound]`-only, zero `sorry`. -/
+theorem choiceConsumesByte {α : Type} (ps : List (Codec α))
+    (h : ∀ p ∈ ps, ConsumesByte p) : ConsumesByte (choice ps) := by
+  induction ps with
+  | nil =>
+      intro x n s t hmem
+      exact absurd hmem (by simp [choice, decode])
+  | cons p ps ih =>
+      intro x n s t hmem
+      have hd : decode (choice (p :: ps)) s = decode p s ++ decode (choice ps) s := by
+        rw [choice, decode]
+      rw [hd, List.mem_append] at hmem
+      rcases hmem with hmem | hmem
+      · exact h p List.mem_cons_self x s t hmem
+      · exact ih (fun q hq => h q (List.mem_cons_of_mem p hq)) x s t hmem
+
+/-- **`optional` never consumes — stated, with the reason.**
+
+`optional p` is `alt (iso optionSome p) (pure none)`, and its `pure none` branch decodes
+the empty list to `none` leaving the buffer untouched. So `ConsumesByte (optional p)` is
+**false for every `p`** — this is not a missing library, it is a false statement, and
+there is **no** hypothesis that repairs it. The alternative a grammar wants is `p`
+itself, or `count 1 p` when the byte is required.
+
+Stated as a `¬` theorem rather than a comment because a comment is a *silent* absence:
+an alpha-consumer paid four compile cycles discovering this by attempting the proof.
+`maybe` needs no separate theorem — it is `optional` (`def maybe := optional`), so its
+absence is this theorem at the alias's unfolding, and `Rel_maybe_some`/`_none` already
+pin that the alias is the same codec. `[propext, Quot.sound]`-only. -/
+theorem not_optionalConsumesByte {α : Type} [DecidableEq α] (p : Codec α) :
+    ¬ ConsumesByte (optional p) := by
+  intro h
+  have hmem : ((none : Option α), Suffix.empty 0) ∈ decode (optional p) (emptyBytes : Bytes 0) := by
+    simp [optional, decode, Suffix.id, Suffix.empty]
+  have hlt := h none (emptyBytes : Bytes 0) (Suffix.empty 0) hmem
+  simp [Suffix.empty] at hlt
+
+/-- **`count 0 p` decodes exactly one thing: the empty list, in place.**
+
+The base of `count`'s recursion is `iso nil (pure ())`, and `Iso.nil` is total, so this
+is a closed form of `decode` at that value rather than a property of `p`.
+
+**It is a definitional restatement (`simp only [...]; rfl`), and it is gated as one** —
+AGENTS.md's rule about `:= rfl` theorems applies, and saying so here is the difference
+between a recorded restatement and a law that looks like one. It earns its place as the
+**antecedent** of `not_manyUpTo_consumesByte`, which is the theorem a consumer cites.
+`[propext, Quot.sound]`-only. -/
+theorem countZero_decode {α : Type} (p : Codec α) {m : Nat} (s : Bytes m) :
+    decode (count 0 p) s = [([], Suffix.id m s)] := by
+  simp only [count, decode, Option.map]
+  rfl
+
+/-- **`manyUpTo` has no `ConsumesByte` witness — at any `n`, not merely at `n = 0`.**
+
+`manyUpTo n p` is `choice ((List.range (n + 1)).map (fun k => count k p))`, and
+`List.range (n + 1)` is `[0, 1, …, n]` — it starts at **`0`**, whatever `n` is. So
+`count 0 p` is a member of the `choice` at every `n`, and it decodes `([], Suffix.id m
+s)`, whose remainder is `m` and not `< m`. Hence the obligation
+`remaining < n` fails at every bound.
+
+**`List.range (n + 1)` read as `1 .. n` is where a false premise came from.** An earlier
+revision of `codec-consumer-surface` asserted the fact was false at `n = 0` and true for
+`1 ≤ n`, and asked for a witness carrying that hypothesis; there is no such bound, and
+proving the witness at any `n` would make the build derive `False`. The scenario is
+corrected in `codec-manyupto-consumesbyte`.
+
+**The consequence, stated where a consumer meets it:** `decodeWholeOne` and
+`decodeWhole` are unreachable for `manyUpTo` at every `n`. A whole-input bounded
+repetition wants `count n p` (which consumes for `1 ≤ n`, `countSuccConsumesByte`) or
+the run values (`relRepeat`/`decodeRepeat`).
+
+`[propext, Quot.sound]`-only, zero `sorry`. -/
+theorem not_manyUpTo_consumesByte {α : Type} (p : Codec α) (n : Nat) :
+    ¬ ConsumesByte (manyUpTo n p) := by
+  intro h
+  -- `count 0 p` is a member of the `choice`, and membership in a `choice`'s decode is
+  -- membership in one of its members' decodes.
+  have key : ∀ (l : List (Codec (List α))), count 0 p ∈ l →
+      ([], Suffix.id 0 (emptyBytes : Bytes 0)) ∈ decode (choice l) (emptyBytes : Bytes 0) := by
+    intro l
+    induction l with
+    | nil => intro hl; exact absurd hl (by simp)
+    | cons q qs ih =>
+        intro hl
+        rw [choice, decode, List.mem_append]
+        rcases List.mem_cons.1 hl with rfl | htl
+        · exact Or.inl (by rw [countZero_decode]; exact List.mem_singleton.2 rfl)
+        · exact Or.inr (ih htl)
+  have hmem := key _ (by
+    show count 0 p ∈ (List.range (n + 1)).map (fun k => count k p)
+    rw [List.mem_map]
+    exact ⟨0, by rw [List.mem_range]; exact Nat.zero_lt_succ n, rfl⟩)
+  have hlt := h ([] : List α) (emptyBytes : Bytes 0) (Suffix.id 0 (emptyBytes : Bytes 0)) hmem
+  exact absurd hlt (by simp [Suffix.id])
 
 /-! ### `manyUpTo`, and the `List.range`/`map` bridge it needs
 
