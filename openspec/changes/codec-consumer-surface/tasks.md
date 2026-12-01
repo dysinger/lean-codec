@@ -28,8 +28,8 @@ delta and this change live in `lean-codec`. Commit per section.
       as a structural recursion over `choice`'s own definition. Verify: it compiles,
       `#print axioms` is `[propext, Quot.sound]`-only, and `decodeWholeOne` applies to a
       `choice`-built codec that previously needed a hand-written witness.
-- [ ] 1.2 Add `not_manyUpTo_consumesByte {α} (p : Codec α) (n : Nat) :
-    ¬ ConsumesByte (manyUpTo n p)` — a `¬` theorem at **every** `n`, with no
+- [ ] 1.2 Add `not_manyUpTo_consumesByte` (`¬ ConsumesByte (manyUpTo n p)`) — a `¬`
+      theorem at **every** `n`, with no
       hypothesis. Verify: it compiles `[propext, Quot.sound]`-only, and deriving
       `False` from it together with any claimed `…_of_one_le` is possible, which is
       why there is no `_of_one_le` to write. **The premise this task was authored on

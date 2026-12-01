@@ -46,8 +46,8 @@ One repository: everything here is `lean-codec`.
       antecedent of 2.4. Verify: `[propext, Quot.sound]`-only, and its docstring says it
       is a **definitional restatement** (`simp only […]; rfl`), not a law, because
       AGENTS.md's rule about `rfl` theorems applies.
-- [x] 2.4 Add `not_manyUpTo_consumesByte {α} (p : Codec α) (n : Nat) :
-    ¬ ConsumesByte (manyUpTo n p)`. Verify: `[propext, Quot.sound]`-only, **green**;
+- [x] 2.4 Add `not_manyUpTo_consumesByte` (`¬ ConsumesByte (manyUpTo n p)` for all
+      `n`). Verify: `[propext, Quot.sound]`-only, **green**;
       and record in the docstring that `List.range (n + 1)` starts at `0`, which is the
       one-character difference that produced the false `1 ≤ n` premise.
 - [x] 2.5 State the consequence at `manyUpTo`'s definition: no `ConsumesByte` at any
@@ -73,10 +73,9 @@ One repository: everything here is `lean-codec`.
 
 ## 4. Archive
 
-- [ ] 4.1 **Land `codec-consumer-surface` FIRST, this change SECOND — the opposite
-      order is not safe either way, and this is the reason.** Both deltas ADD a
-      requirement of the same name (`` `ConsumesByte` is derivable for every combinator
-    a grammar composes ``). `codec-consumer-surface` §1 adds
+- [ ] 4.1 **Land `codec-consumer-surface` FIRST, this change SECOND.**
+      Both deltas ADD a requirement of the same name (the `ConsumesByte`-derivability
+      one). `codec-consumer-surface` §1 adds
       `choiceConsumesByte`/`not_optionalConsumesByte`; this change adds
       `not_manyUpTo_consumesByte` and the corrected `manyUpTo` scenario. Archiving this
       change first would create the live requirement, after which
