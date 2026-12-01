@@ -17,7 +17,7 @@ correct); no new decoder; no rename.
 
 ## Decisions
 
-### D1 — `manyUpTo` has no `ConsumesByte` at any `n`, and that is a *different* fact from `optional`'s
+### D1 — `manyUpTo` has no `ConsumesByte` at any `n`, and that is a _different_ fact from `optional`'s
 
 Both are absent, and the shapes are easy to conflate. `optional p` fails because of its
 `pure none` branch, at every `p`. `manyUpTo n p` fails because its `k = 0` member is
@@ -52,22 +52,22 @@ and `CodecAxioms.isBareProj` read `List.brecOn` as a projection constant. The ga
 removed from the gated universe with no `#print axioms` check.
 
 The arm firing is the arm working: it is the `codec-audit-round-seven` GC-04 mechanism
-doing exactly what it exists for. The *classification* was wrong.
+doing exactly what it exists for. The _classification_ was wrong.
 
 The fix, `CodecAxioms.isValueRecursion`, is applied at the **root** of the body only:
 
 - a body whose peeled head is `brecOn` / `recOn` / `rec` / `casesOn` / `fix` / `below`
   is a by-`cases` induction over a **value**, not a selection;
 - applying it at the root (not inside `isProjOfHyp`) keeps the case where a value
-  recursion is nested *inside* a projection handoff — that is still the projection it is.
+  recursion is nested _inside_ a projection handoff — that is still the projection it is.
 
 **Measured safety, both directions** (`scratch/q5-names.lean`):
 
-| quantity | value |
-| --- | --- |
-| bodies whose head matches the six names | 260 |
-| bare projections in the `Codec`/`Iso` namespaces | 14 |
-| **real projections the exclusion would hide** | **0** |
+| quantity                                         | value |
+| ------------------------------------------------ | ----- |
+| bodies whose head matches the six names          | 260   |
+| bare projections in the `Codec`/`Iso` namespaces | 14    |
+| **real projections the exclusion would hide**    | **0** |
 
 **Mutation test:** removing the exclusion makes the completeness arm fire naming
 `Codec.choiceConsumesByte`.
@@ -82,7 +82,7 @@ to have a `proj` body.
 ### D4 — the alternative "write the theorem differently" is worse, and why
 
 A `by`-block `induction ps with` produces a body `isBareProj` does not flag, so §1 could
-be implemented *around* the gate rather than *through* it. Rejected: it leaves the gate
+be implemented _around_ the gate rather than _through_ it. Rejected: it leaves the gate
 misfiring for the next author, and a structural recursion written to the equation
 compiler is the idiomatic spelling. Fix the check, not the spelling.
 
@@ -91,7 +91,7 @@ compiler is the idiomatic spelling. Fix the check, not the spelling.
 - **Gate load.** Three new public theorems, each needing its `#guard_msgs` block and
   `gatedNames` entry in the same commit. Constants move.
 - **`Count`-shaped bodies.** `countZero_decode` is `simp only [...]; rfl` — a definitional
-  identity. It is kept because it is the *antecedent* of the `¬` theorem and is used by
+  identity. It is kept because it is the _antecedent_ of the `¬` theorem and is used by
   name, but AGENTS.md's "a `rfl` theorem is not a law" rule applies: it is a restatement
   and is gated as such. `countZero_trans` and `countOne_mem_fst` are **not** landed —
   they exist only to serve the false `iff` this change removes.

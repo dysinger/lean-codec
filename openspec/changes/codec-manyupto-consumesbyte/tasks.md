@@ -41,13 +41,13 @@ One repository: everything here is `lean-codec`.
       `scratch/`).
 - [x] 2.2 Add `not_optionalConsumesByte` (and state that `maybe` is the alias, so no
       second theorem is owed). Verify: `[propext, Quot.sound]`-only, and the docstring
-      says *why* it is false rather than only that it is.
+      says _why_ it is false rather than only that it is.
 - [x] 2.3 Add `countZero_decode` — `decode (count 0 p) s = [([], Suffix.id m s)]` — the
       antecedent of 2.4. Verify: `[propext, Quot.sound]`-only, and its docstring says it
       is a **definitional restatement** (`simp only […]; rfl`), not a law, because
       AGENTS.md's rule about `rfl` theorems applies.
 - [x] 2.4 Add `not_manyUpTo_consumesByte {α} (p : Codec α) (n : Nat) :
-      ¬ ConsumesByte (manyUpTo n p)`. Verify: `[propext, Quot.sound]`-only, **green**;
+    ¬ ConsumesByte (manyUpTo n p)`. Verify: `[propext, Quot.sound]`-only, **green**;
       and record in the docstring that `List.range (n + 1)` starts at `0`, which is the
       one-character difference that produced the false `1 ≤ n` premise.
 - [x] 2.5 State the consequence at `manyUpTo`'s definition: no `ConsumesByte` at any
@@ -62,8 +62,8 @@ One repository: everything here is `lean-codec`.
 ## 3. The documents that carried the false premise
 
 - [x] 3.1 ~~Correct `codec-consumer-surface`'s spec delta~~ — **DONE**, in this change's
-      authoring session: the scenario *"A bounded repetition's witness has a lower bound,
-      stated"* is now *"…has no witness at any bound"*, and the requirement's prose gained
+      authoring session: the scenario _"A bounded repetition's witness has a lower bound,
+      stated"_ is now _"…has no witness at any bound"_, and the requirement's prose gained
       the no-repair case. Verify: `grep -c "1 ≤ n" specs/codec/spec.md` in
       `codec-consumer-surface` returns only the corrected paragraph's explanation.
 - [x] 3.2 ~~Correct its `design.md` D1~~ — **DONE**: D1 now records the correction, the
@@ -76,7 +76,7 @@ One repository: everything here is `lean-codec`.
 - [ ] 4.1 **Land `codec-consumer-surface` FIRST, this change SECOND — the opposite
       order is not safe either way, and this is the reason.** Both deltas ADD a
       requirement of the same name (`` `ConsumesByte` is derivable for every combinator
-      a grammar composes ``). `codec-consumer-surface` §1 adds
+    a grammar composes ``). `codec-consumer-surface` §1 adds
       `choiceConsumesByte`/`not_optionalConsumesByte`; this change adds
       `not_manyUpTo_consumesByte` and the corrected `manyUpTo` scenario. Archiving this
       change first would create the live requirement, after which
@@ -100,11 +100,11 @@ One repository: everything here is `lean-codec`.
 
 ## Findings this change closes
 
-| id      | what                                                                                          | task  |
-| ------- | --------------------------------------------------------------------------------------------- | ----- |
-| `UX-5b` | `manyUpTo` has no `ConsumesByte` at any `n`; the `1 ≤ n` premise was false                    | 2.4   |
-| `P1`    | `isBareProj` classified a `List.brecOn`-rooted structural recursion as a bare projection      | 1.1–1.4 |
-| `P2`    | two of the session's own claims were wrong (omega "broken"; `…_of_pos` reported as landed)    | 3.1–3.2 |
+| id      | what                                                                                       | task    |
+| ------- | ------------------------------------------------------------------------------------------ | ------- |
+| `UX-5b` | `manyUpTo` has no `ConsumesByte` at any `n`; the `1 ≤ n` premise was false                 | 2.4     |
+| `P1`    | `isBareProj` classified a `List.brecOn`-rooted structural recursion as a bare projection   | 1.1–1.4 |
+| `P2`    | two of the session's own claims were wrong (omega "broken"; `…_of_pos` reported as landed) | 3.1–3.2 |
 
 **`P2` is recorded rather than closed** because the correction is the record: `omega` is
 sound, and it refuses `(0 : Nat) < n + 1 → False` because that goal is false. A tactic

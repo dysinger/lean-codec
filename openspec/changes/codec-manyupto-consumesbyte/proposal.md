@@ -34,7 +34,7 @@ parameter. So the finding is not "the bound is wrong" but:
 
 > **`manyUpTo` is unreachable from every proved whole-input decoder, at every `n`.**
 
-`codec-consumer-surface`'s own proposal measures the cost of the *reverse* defect for
+`codec-consumer-surface`'s own proposal measures the cost of the _reverse_ defect for
 `choice` ("the path that requires a proof is the correct one, and the path that
 requires none is wrong"). For `manyUpTo` both paths are closed: `decodeWhole*` needs a
 witness that cannot exist, and the witness-free decoders (`decodeFullArray`,
@@ -49,8 +49,8 @@ that a consumer can decode one **whole**.
 ## What Changes
 
 - **The `codec` spec delta of `codec-consumer-surface` is corrected**, not this
-  package's behaviour: the ADDED requirement *"`ConsumesByte` is derivable for every
-  combinator a grammar composes"* loses the false `1 ≤ n` scenario and gains a true one
+  package's behaviour: the ADDED requirement _"`ConsumesByte` is derivable for every
+  combinator a grammar composes"_ loses the false `1 ≤ n` scenario and gains a true one
   recording that `manyUpTo` has **no** witness at any `n`, with the reason. The
   declaration `manyUpTo`'s docstring gains the same fact, next to the ordering warning
   it already carries.

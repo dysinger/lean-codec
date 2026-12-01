@@ -29,7 +29,7 @@ delta and this change live in `lean-codec`. Commit per section.
       `#print axioms` is `[propext, Quot.sound]`-only, and `decodeWholeOne` applies to a
       `choice`-built codec that previously needed a hand-written witness.
 - [ ] 1.2 Add `not_manyUpTo_consumesByte {α} (p : Codec α) (n : Nat) :
-      ¬ ConsumesByte (manyUpTo n p)` — a `¬` theorem at **every** `n`, with no
+    ¬ ConsumesByte (manyUpTo n p)` — a `¬` theorem at **every** `n`, with no
       hypothesis. Verify: it compiles `[propext, Quot.sound]`-only, and deriving
       `False` from it together with any claimed `…_of_one_le` is possible, which is
       why there is no `_of_one_le` to write. **The premise this task was authored on
@@ -153,20 +153,20 @@ Quot.sound]`-only.
 
 ## Findings this change closes
 
-| id             | what                                                                               | task                                                          |
-| -------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `UX-5`         | `ConsumesByte (choice ps)` absent, so the correct decoder is unreachable           | 1.1, 1.3–1.4                                                  |
-| `UX-5b`        | `manyUpTo` has **no** `ConsumesByte` at any `n`, so `decodeWholeOne` is unreachable for it entirely — found by attempting 1.2, corrected in `codec-manyupto-consumesbyte` | 1.2 |
-| `UX-7`/`UX-16` | no roundtrip law at the wired surface; the gap is documented, not closed           | 2.1–2.4                                                       |
-| `UX-4`         | the inverse of `toNat` is not exported; a numeral `Iso.law` is unprovable          | 5.1                                                           |
-| `UX-3`         | `numeralText` imposes decimal canonicality on every radix; `"0007"` rejected at 16 | 4.2–4.5                                                       |
-| `UX-10`        | `Iso.ofTotal` needs two round trips, so it does not cover the leaf it advertises   | 3.1–3.2                                                       |
-| `UX-2`         | `isCanonical` means the opposite of what it reads like                             | 5.2–5.3                                                       |
-| `UX-14`        | no entry point in `Codec.lean`'s docstring                                         | 3.3                                                           |
-| `GC-S2`        | `RunThenTail.arity` constrained by no law                                          | deferred: `basen` instance-ties change                        |
-| `GC-S3`        | `numeralText` has no consumer                                                      | 4.5, 6.2 — the consumer arrives with `readNumeralDigits`      |
-| `UX-15`        | `decodeFullArray`/`decodeOne` are live traps                                       | 3.3 (named), `UX-6`'s rename in `codec-diagnostics-and-split` |
-| `UX-9`         | the pre-pass does not compose; case-insensitivity has no sub-field path            | 6.1–6.5 (decision in `openspec/reviews/UX-9-DECISION.md`)     |
+| id             | what                                                                                                                                                                      | task                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `UX-5`         | `ConsumesByte (choice ps)` absent, so the correct decoder is unreachable                                                                                                  | 1.1, 1.3–1.4                                                  |
+| `UX-5b`        | `manyUpTo` has **no** `ConsumesByte` at any `n`, so `decodeWholeOne` is unreachable for it entirely — found by attempting 1.2, corrected in `codec-manyupto-consumesbyte` | 1.2                                                           |
+| `UX-7`/`UX-16` | no roundtrip law at the wired surface; the gap is documented, not closed                                                                                                  | 2.1–2.4                                                       |
+| `UX-4`         | the inverse of `toNat` is not exported; a numeral `Iso.law` is unprovable                                                                                                 | 5.1                                                           |
+| `UX-3`         | `numeralText` imposes decimal canonicality on every radix; `"0007"` rejected at 16                                                                                        | 4.2–4.5                                                       |
+| `UX-10`        | `Iso.ofTotal` needs two round trips, so it does not cover the leaf it advertises                                                                                          | 3.1–3.2                                                       |
+| `UX-2`         | `isCanonical` means the opposite of what it reads like                                                                                                                    | 5.2–5.3                                                       |
+| `UX-14`        | no entry point in `Codec.lean`'s docstring                                                                                                                                | 3.3                                                           |
+| `GC-S2`        | `RunThenTail.arity` constrained by no law                                                                                                                                 | deferred: `basen` instance-ties change                        |
+| `GC-S3`        | `numeralText` has no consumer                                                                                                                                             | 4.5, 6.2 — the consumer arrives with `readNumeralDigits`      |
+| `UX-15`        | `decodeFullArray`/`decodeOne` are live traps                                                                                                                              | 3.3 (named), `UX-6`'s rename in `codec-diagnostics-and-split` |
+| `UX-9`         | the pre-pass does not compose; case-insensitivity has no sub-field path                                                                                                   | 6.1–6.5 (decision in `openspec/reviews/UX-9-DECISION.md`)     |
 
 ## Explicitly deferred, with the reason
 
