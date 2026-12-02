@@ -86,11 +86,31 @@ are the corrected set. Do not implement the superseded statement.
       Written with `cases` rather than `match` on the `Option`: `match` emitted a
       `brecOn.go` compiler worker and moved `defnInfo` 353 → 354, measured by reverting
       the file and re-running the census. Gate `457 = 375 + 82`, defs `143` unchanged.
-- [ ] 2.3 Add `decodeWholeOne_encodeWhole_of_unambiguous` — the committed view's
-      roundtrip, with `Unambiguous d` (strictly weaker than `huniq`, and implied by a
-      leaf's `Iso.law`) named in the statement rather than assumed, plus its `Bytes`
-      twin. Verify: clean; the hypothesis is visible at the declaration. **Do not**
-      state a hypothesis-free `decodeWholeOne_encodeWhole` — it is false.
+- [x] 2.3 Add the committed view's roundtrip, with the uniqueness hypothesis named in
+      the statement rather than assumed, plus its `Bytes` twin. Verify: clean; the
+      hypothesis is visible at the declaration. **Do not** state a hypothesis-free
+      `decodeWholeOne_encodeWhole` — it is false.
+      **Landed as `decodeWholeOne_encodeWhole_of_huniq` +
+      `decodeWholeOneBytes_encodeWholeBytes_of_huniq`, taking `huniq` — NOT
+      `Unambiguous d`, which is what this task and `design.md` D2 asked for and which
+      was MEASURED to be too weak.** Two facts, both proved:
+      `huniq ⟹ Unambiguous d` (`scratch/s23-huniq.lean`, via
+      `decodeRepeat_singleton_mem`), so a law taking only `Unambiguous` is the
+      STRONGER claim — the task had the direction of strength backwards; and it is
+      false, since a codec can relate exactly one value to a string and still admit
+      two full-consumption lists (`scratch/s23-ce.lean`: `encodeWhole` emits `#[65,66]`,
+      `decodeWholeOne` answers `none`, `Unambiguous` holds). The `huniq` statement is
+      what `decodeFull_spec` hypothesis-checks, and the delta's own scenario already
+      said "with the uniqueness hypothesis that buys it". Landed with
+      `decodeRepeat_singleton_mem` (`([x], Suffix.empty n) ∈ decodeRepeat d h n s ↔
+    Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
+      a `private` `relRepeat_at_empty_suffix` — the `s = r.prepend s₀` transport sits
+      under a dependent index, so it needs a `subst`-friendly hypothesis, exactly the
+      trap §2.1 recorded. All three `[propext, Quot.sound]`-only.
+      Gate `447 = 378 + 69`, defs `143 = 118 + 25`, thmInfo 799, footprint 168/167,
+      vocabulary 157/158. Deletion probe run: removing
+      `Codec.decodeWholeOne_encodeWhole_of_huniq` from `gatedNames` fails the build
+      naming it (not-pinned, and in-NEITHER, and the header row).
 - [ ] 2.4 Add `decodeWholeOneBytes_spec` naming the `Bytes`↔`Array` link (`UX-16`) —
       the 6-line composition `decodeWholeOneBytes_eq ∘ decodeWholeOne_eq` — then
       **delete** the `README.md` paragraph that documents the gap rather than the

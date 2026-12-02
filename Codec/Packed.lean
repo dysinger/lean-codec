@@ -1495,6 +1495,45 @@ theorem decodeWholeOneBytes_eq {α : Type} (d : Codec α) (h : ConsumesByte d) {
     decodeWholeOneBytes d h s = decodeWholeOne d h (bytesToArray s) :=
   rfl
 
+/-- Local helper: a `relRepeat` at the **fully-consumed** suffix's index is the
+`relRepeat` at the input's own index over the reassembled string. `decodeRepeat_spec`
+states its `let s₀ : Bytes (n - r.remaining)` witness for `s = r.prepend s₀`; at
+`r = Suffix.empty n` that is `s = cast … s₀` (`prepend_empty`), and this bridges the two
+length indices. `private`, so it is not public surface.
+
+**Why a helper and not a rewrite in place:** the transport sits under a dependent
+`relRepeat` index, so `rw [prepend_empty]` does not fire on the goal (measured). The
+same trap §2.1 recorded for `n - n`; here the split is `subst` on the reassembly
+equation, which only works when that equation is a hypothesis. -/
+private theorem relRepeat_at_empty_suffix {α : Type}
+    (R : α → {m : Nat} → Bytes m → Prop) (xs : List α) {n : Nat} (s : Bytes n)
+    (s₀ : Bytes (n - (Suffix.empty n).remaining))
+    (hs : s = (Suffix.empty n).prepend s₀) :
+    relRepeat R xs n s ↔ relRepeat R xs (n - (Suffix.empty n).remaining) s₀ := by
+  subst hs
+  have hpre : (Suffix.empty n).prepend s₀
+      = cast (congrArg Bytes (Nat.sub_zero n)) s₀ := prepend_empty s₀
+  rw [hpre]
+  exact relRepeat_cast R xs (Nat.sub_zero n) s₀
+
+/-- **A singleton full-consumption result, at the fully-consumed suffix.**
+`([x], Suffix.empty n) ∈ decodeRepeat d h n s` exactly when the specification relates
+`x` to the whole string. This is `decodeRepeat_spec` at `r = Suffix.empty n`, read
+through `relRepeat_singleton` — the rung that collapses a length-one list against the
+whole string. `[propext, Quot.sound]`-only. -/
+theorem decodeRepeat_singleton_mem {α : Type} (d : Codec α) (h : ConsumesByte d)
+    {n : Nat} (s : Bytes n) (x : α) :
+    ([x], Suffix.empty n) ∈ decodeRepeat d h n s ↔ Rel d x s := by
+  rw [decodeRepeat_spec]
+  constructor
+  · rintro ⟨s₀, hs, hr⟩
+    exact (relRepeat_singleton (Rel d) x s).1 ((relRepeat_at_empty_suffix (Rel d) [x] s s₀ hs).2 hr)
+  · intro hrel
+    refine ⟨cast (congrArg Bytes (Nat.sub_zero n).symm) s, (prepend_empty_eq s).symm, ?_⟩
+    exact (relRepeat_at_empty_suffix (Rel d) [x] s _ (prepend_empty_eq s).symm).1
+      ((relRepeat_singleton (Rel d) x s).2 hrel)
+
+
 /-- The packed full-consumption decoder equals the *first* spec `decode` result,
 with its suffix packed as a `ByteArray` and its consumed count read back. (The
 packed carrier takes the first match, exactly as the packed `head?`-projection of
@@ -2021,5 +2060,83 @@ theorem encodeWholeBytes_toList {α : Type} (d : Codec α) (x : α) :
               exact congrArg (fun i => a[i]) (Fin.ext rfl)
           rw [hread]
           exact hx
+
+/-- **The committed view's roundtrip, with the uniqueness hypothesis that buys it.**
+
+If the encoder emits `a` for `x`, then `decodeWholeOne` — the *committing* singleton
+decoder, the one a consumer runs — returns `some x`, **given full-consumption
+uniqueness** (`huniq`, the same premise `decodeFull_spec` hypothesis-checks).
+
+**Why `huniq` and not something weaker.** `decodeWholeOne_eq` asks the specification for
+`some [x]` — a *pinned* list — and a codec can relate exactly one **value** to a string
+while admitting two distinct full-consumption **lists** to it (one reading it as a
+single value, the other as two: `scratch/s23-ce.lean` builds one, `Unambiguous` and
+all, whose `encodeWhole` emits two bytes and whose `decodeWholeOne` then answers
+`none`). So `Unambiguous d` does **not** buy this statement. The direction of strength
+is the one worth stating plainly: **`huniq` implies `Unambiguous d`** (via this
+section's `decodeRepeat_singleton_mem` and `decodeFull_spec`'s shape), so a law taking
+only `Unambiguous` is the *stronger* claim, not the weaker one — and it is false.
+
+The hypothesis-free companion is `Rel_of_encodeWhole` above, which is the shape
+`PAPER.md:477` states. This theorem is the view a caller who wants *the* value
+pays for. `[propext, Quot.sound]`-only. -/
+theorem decodeWholeOne_encodeWhole_of_huniq {α : Type} (d : Codec α)
+    (h : ConsumesByte d)
+    (huniq : ∀ {x y : List α} {n : Nat} (s : Bytes n),
+      (x, Suffix.empty n) ∈ decodeRepeat d h n s →
+      (y, Suffix.empty n) ∈ decodeRepeat d h n s → x = y)
+    (x : α) (a : Array UInt8) (he : encodeWhole d x = some a) :
+    decodeWholeOne d h a = some x := by
+  rw [decodeWholeOne_eq]
+  exact (decodeFull_spec d h huniq (arrayToBytes a) [x]).2
+    ((decodeRepeat_singleton_mem d h (arrayToBytes a) x).2 (Rel_of_encodeWhole d x a he))
+
+/-- **The `Bytes n` twin of `decodeWholeOne_encodeWhole_of_huniq`**, at the
+specification carrier a `Bytes n` caller speaks: `encodeWholeBytes`'s output decodes
+back to the value by `decodeWholeOneBytes`, under the same uniqueness premise. Stated
+separately because §1.8's definition-coverage check is a *mention* proxy — a wrapper no
+law names is indistinguishable from one nothing reasons about. `[propext,
+Quot.sound]`-only. -/
+theorem decodeWholeOneBytes_encodeWholeBytes_of_huniq {α : Type} (d : Codec α)
+    (h : ConsumesByte d)
+    (huniq : ∀ {x y : List α} {n : Nat} (s : Bytes n),
+      (x, Suffix.empty n) ∈ decodeRepeat d h n s →
+      (y, Suffix.empty n) ∈ decodeRepeat d h n s → x = y)
+    (x : α) {n : Nat} (s : Bytes n) (he : encodeWholeBytes d x = some ⟨n, s⟩) :
+    decodeWholeOneBytes d h s = some x := by
+  -- `encodeWholeBytes` encodes exactly the specification, so **`s` is `encode`'s bytes**.
+  -- (`encodeWholeBytes_toList` states this with `List.ofFn` on both sides, which keeps
+  -- the two carriers at their own lengths — no `HEq` enters.)
+  have hspec := encodeWholeBytes_toList d x
+  rw [he] at hspec
+  simp only [Option.map_some] at hspec
+  have hbytes : List.ofFn s
+      = (encode d x).map (fun e : Sigma fun m => Bytes m => List.ofFn e.2) := by
+    rw [show Option.map (fun e : Sigma fun m => Bytes m => List.ofFn e.2) (encode d x)
+        = some (List.ofFn s) from hspec.symm]
+  have hrel : Rel d x s := by
+    cases hec : encode d x with
+    | none => rw [hec] at hbytes; simp at hbytes
+    | some e =>
+        obtain ⟨m, t⟩ := e
+        rw [hec, Option.map_some, Option.some.injEq] at hbytes
+        -- same length, same bytes: `List.ofFn` is injective at a fixed length
+        have hm : m = n := by
+          have := congrArg List.length hbytes
+          simpa [List.length_ofFn] using this.symm
+        subst hm
+        have ht : t = s := by
+          apply Bytes.ext
+          intro i
+          have := congrArg (fun l : List UInt8 => l[i.val]?) hbytes
+          simpa [List.getElem?_ofFn] using this.symm
+        rw [ht] at hec
+        exact encode_rel d x hec
+  -- The `Array`-carrier goal `decodeWholeOne_eq` produces is the *definition* of
+  -- `decodeWholeBytes`, so `decodeWholeBytes_spec` reads it at the caller's index.
+  rw [decodeWholeOneBytes_eq, decodeWholeOne_eq]
+  show decodeFull d h (bytesToArray s).size (arrayToBytes (bytesToArray s)) = some [x]
+  rw [← decodeWholeBytes_eq, decodeWholeBytes_spec]
+  exact (decodeFull_spec d h huniq s [x]).2 ((decodeRepeat_singleton_mem d h s x).2 hrel)
 
 end Codec

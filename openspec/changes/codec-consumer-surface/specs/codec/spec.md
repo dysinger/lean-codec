@@ -234,6 +234,11 @@ hypothesis-free statement is the membership one, and it is the paper's.
 - **THEN** the singleton form of the roundtrip is stated with the uniqueness hypothesis
   that buys it, and that hypothesis is named in the statement rather than assumed, so
   a caller without it cannot get a false law by citing the theorem.
+- **AND** the theorem is `decodeWholeOne_encodeWhole_of_huniq` (with
+  `decodeWholeOneBytes_encodeWholeBytes_of_huniq` its `Bytes` twin), and the hypothesis
+  is **full-consumption uniqueness over lists** (`huniq`), not `Unambiguous d`: the
+  latter is _strictly weaker_ and does not buy the statement (a codec can relate one
+  value to a string and still admit two full-consumption lists to it).
 
 #### Scenario: A broken codec fails a theorem, not just an eval
 

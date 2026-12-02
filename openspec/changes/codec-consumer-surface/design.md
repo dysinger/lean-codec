@@ -138,9 +138,28 @@ theorem relRepeat_singleton {α : Type} (R : α → {m : Nat} → Bytes m → Pr
 ```
 
 `[propext, Quot.sound]`-only, proved. It is what closes the length-1 list against the
-whole string without `huniq`, and it is the missing rung for §2.2/§2.3. The singleton
-consumer law then needs only `Unambiguous d` — strictly weaker than `huniq`, and given
-for free by a leaf's own `Iso.law` — rather than the full uniqueness hypothesis.
+whole string without `huniq`, and it is the missing rung for §2.2/§2.3.
+
+**Correction, measured 2026-12-02 — `Unambiguous d` is NOT the hypothesis the singleton
+law takes, and this paragraph had the direction of strength backwards.** It said the
+consumer law "needs only `Unambiguous d` — strictly weaker than `huniq`". Two
+measurements refute that:
+
+1. **`huniq ⟹ Unambiguous d`** (`scratch/s23-huniq.lean`, proved: `Rel d x s` gives
+   `([x], Suffix.empty n) ∈ decodeRepeat`, so `huniq` pins `[x] = [y]`), so
+   `Unambiguous` is the _weaker_ hypothesis and a law taking only it is the _stronger_
+   claim.
+2. **That stronger claim is false.** A codec may relate exactly one **value** to a
+   string and still admit two full-consumption **lists** to it — the one-step reading and
+   the two-step reading of the same bytes. `scratch/s23-ce.lean` builds one
+   (`Unambiguous` by construction, `ConsumesByte` by `altConsumesByte`):
+   `encodeWhole` emits `#[65,66]` and `decodeWholeOne` answers `none`.
+
+So the landed law takes `huniq`, which is the premise `decodeFull_spec` hypothesis-checks
+and the one the spec delta's scenario already named ("the uniqueness hypothesis that
+buys it"). This is the third time in §2 that the plan's hypothesis was the wrong one
+found by _attempting_ it, and the same lesson: **when a plan hands you a hypothesis,
+check the direction of strength before the tactics.**
 
 **This is not a weakening of the paper's law; it is a correction of a plan that had
 written a different, weaker law and called it the paper's.** Same defect class as
