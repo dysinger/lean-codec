@@ -243,9 +243,19 @@ hypothesis-free statement is the membership one, and it is the paper's.
 #### Scenario: A broken codec fails a theorem, not just an eval
 
 - **WHEN** a consumer's `Iso` renders only one of two arities in a `choice`
-- **THEN** that codec violates the roundtrip at the wired surface — the encoded value
-  is not among the results the bytes decode to — so the failure is a proof obligation
-  at the call site rather than a `none` discovered at run time.
+- **THEN** that codec violates the **committing view** of the roundtrip — the encoded
+  value is _a_ full-consumption result but is not the one `decodeWholeOne` commits to,
+  so the singleton law (`decodeWholeOne_encodeWhole_of_huniq`, and any unconditional
+  form of it) fails at the call site rather than being discovered as a `none` at run
+  time — **and it does NOT violate `Rel_of_encodeWhole`**: measured
+  (`scratch/s25-probe.lean`), the encoded value _is_ among the results the bytes decode
+  to. The membership law cannot be violated by any codec, because it is `encode_rel`
+  read through `encodeWhole_eq`.
+
+That distinction is the point of stating the law twice: the hypothesis-free membership
+law is what every codec satisfies and what the paper states; the committing view is
+what a consumer runs and what a wrong `Iso` breaks, which is why it carries its
+uniqueness cost at the declaration.
 
 #### Scenario: The `Bytes` link is named, not documented
 

@@ -103,7 +103,7 @@ are the corrected set. Do not implement the superseded statement.
       what `decodeFull_spec` hypothesis-checks, and the delta's own scenario already
       said "with the uniqueness hypothesis that buys it". Landed with
       `decodeRepeat_singleton_mem` (`([x], Suffix.empty n) ∈ decodeRepeat d h n s ↔
-  Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
+Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       a `private` `relRepeat_at_empty_suffix` — the `s = r.prepend s₀` transport sits
       under a dependent index, so it needs a `subst`-friendly hypothesis, exactly the
       trap §2.1 recorded. All three `[propext, Quot.sound]`-only.
@@ -127,10 +127,26 @@ are the corrected set. Do not implement the superseded statement.
       `decodeWholeOne_encodeWhole_of_huniq` and
       `decodeWholeOneBytes_encodeWholeBytes_of_huniq` (measured, `scratch/s24-walk.lean`).
       Gate `448 = 379 + 69`, defs `143`, thmInfo 800, footprint 169/168, vocab 158/159.
-- [ ] 2.5 Prove the reviewer's `UX-7` counterexample fails the new law: a `choice` whose
+- [x] 2.5 Prove the reviewer's `UX-7` counterexample fails the new law: a `choice` whose
       `Iso` renders one of two arities violates `Rel_of_encodeWhole`. Verify: written as
       a probe in `scratch/`, it closes — the law has teeth, and it has them
       **unconditionally**, which the singleton form did not.
+      **Landed with the conclusion CORRECTED, measured.** The probe is
+      `scratch/s25-probe.lean` (`oneTwo`, the reviewer's shape: a one-byte step
+      rendering a pair, `alt`'d with a two-byte step). It measures, by `#eval` on
+      closed terms plus two closed theorems:
+      `encodeWhole oneTwo (65,66) = some #[65,66]`; `decodeWholeOne` on those very
+      bytes is `none`; and `Rel oneTwo (65,66) (arrayToBytes #[65,66])` **holds**
+      (`oneTwo_membership`). So the counterexample violates the **singleton view**,
+      not the membership law — and that is not a surprise to be explained away: it is
+      _impossible_ for it to violate `Rel_of_encodeWhole`, because that theorem is
+      proved from `encode_rel` unconditionally, for every codec. The task's claim that
+      the law "has teeth" and the counterexample "fails" it therefore had the
+      direction wrong, the same way task 2.3 did. What the probe establishes is the
+      stronger thing: the membership law is the faithful statement _because_ the only
+      codecs that break the singleton view still satisfy it — which is exactly why
+      `design.md` D2 chose the membership shape over the `huniq`-gated one as the
+      paper's law.
 - [ ] 2.6 Pin 2.1–2.4 and re-derive the constants. Verify: green; delete one
       `gatedNames` entry and confirm the build fails naming it.
 
