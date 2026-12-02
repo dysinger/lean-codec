@@ -80,10 +80,10 @@ here is the constructor, not an example of it.
 its `law` is discharged from the two round-trip equations.
 
 Note what it deliberately does **not** do: it gives no way to express a *partial*
-leaf (one that rejects some inputs). For those the `Iso` structure remains the
-tool, and the rejection has to be modelled in the value type — which is the `[D4]`
-lesson (capture, don't discard), so the two forms are complementary rather than
-redundant. -/
+leaf (one that rejects some inputs), because both of its round trips are total and a
+rejecting leaf is not a bijection. **`Iso.ofPartial` below is that constructor** — two
+partial functions and their two domain-restricted halves — so the two forms are
+complementary rather than redundant, and this note is the boundary between them. -/
 def ofTotal {α : Type u} {β : Type v} (f : α → β) (g : β → α)
     (hgf : ∀ a, g (f a) = a) (hfg : ∀ b, f (g b) = b) : Iso α β where
   apply a := some (f a)

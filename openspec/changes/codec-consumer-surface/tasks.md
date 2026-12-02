@@ -180,9 +180,15 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       both halves prove at their natural types, `digitIso.apply 55 = some 7`,
       `digitIso.apply 120 = none`, and the roundtrip law is
       `Iso.ofPartial_roundtrip`'s conclusion rather than a hand-written case split.
-- [ ] 3.2 Correct `README.md`'s claim that `ofTotal` covers the partial case
+- [x] 3.2 Correct `README.md`'s claim that `ofTotal` covers the partial case
       (`UX-10`), and state `ofPartial` beside it. Verify: the claim matches the measured
-      type.
+      type. **Landed**: the primitive table gains a row for the leaf constructor, the
+      "full unconditional-iso list" paragraph now says `ofTotal` covers a **total
+      bijection** and names `ofPartial` as the rejecting-leaf answer, and the earlier
+      advertisement of `ofTotal` as _the_ answer to writing a leaf's `law` is recorded
+      as what it was. `Iso.lean`'s own note beside `ofTotal` (which said "the `Iso`
+      structure remains the tool" for a partial leaf) is rewritten to point at
+      `ofPartial` — it described the state before this change.
 - [ ] 3.3 Rewrite `Codec.lean`'s module docstring: name **one** entry point
       (`decodeWholeOneBytes`/`encodeWhole`) with a three-line example, before the module
       list. Verify: `import Codec` shows a startable path; the module list follows it.

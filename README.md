@@ -547,9 +547,14 @@ not an implementation detail.
 
 **The full unconditional-iso list**, because an earlier revision named a subset:
 `id`, `ofTotal`, `trans` (`≫`), `inverse`, `prod` (`×`), `associate`, `commute`,
-`unit`, `element`, `subset`, `nil`, `cons`, `optionSome`. `ofTotal` is the one that
-matters most for a porter: it turns two round-trip equations into the `law`, so a
-total bijection needs no hand-written inverse proof.
+`unit`, `element`, `subset`, `nil`, `cons`, `optionSome`. Two are the leaf
+constructors a porter wants first: **`ofTotal`** turns two round-trip equations into the
+`law`, so a _total bijection_ needs no hand-written inverse proof — and **`ofPartial`**
+does it for the case `ofTotal` cannot cover at all, a leaf that **rejects**: it takes two
+partial functions and their two domain-restricted round trips. The distinction matters
+because an earlier revision of this paragraph advertised `ofTotal` as the answer to
+writing a leaf's `law`, and a rejecting leaf is exactly what it does not cover
+(`UX-10`; `Iso.lean` said so correctly, this file did not).
 
 **"Unconditional" describes the _law_, not the footprint, and the list is not
 footprint-uniform** (`codec-audit-round-eight` S-5): `Iso.inverse` measures
@@ -1559,12 +1564,13 @@ never one the leaves donate.
 no format.** What it now also ships are three _format-agnostic_ primitives, because
 every downstream leaf codec was otherwise blocked:
 
-| was missing                         | what it blocked downstream                                                                                                                               | now                                                                                                                                                                                                                   |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a total-bijection `Iso` constructor | writing a leaf's `law` by hand, in `UInt8`/`UInt16`/`UInt32` coercion lemmas                                                                             | `Iso.ofTotal f g hgf hfg` — law discharged from two round-trip equations                                                                                                                                              |
-| `ConsumesByte` for `seq`/`iso`      | every composed codec proved productivity by hand (`lean-basen` does exactly this, per block)                                                             | `seqConsumesByte`, `isoConsumesByte`                                                                                                                                                                                  |
-| `ConsumesByte` for `choice`         | an alternation was **undecodable whole-input** by the correct decoder (`decodeWholeOne`), while the head-committing trap (`decodeFullArray`) accepted it | `choiceConsumesByte`; and the two **negatives**, stated so the bound is learnable without compiling: `not_optionalConsumesByte`, `not_manyUpTo_consumesByte`                                                          |
-| a single-value decode entry point   | a leaf author could only decode a _repetition_; `decodeOne` is committed-choice and unwired                                                              | `decodeWholeOne` / `decodeWholeOneBytes`; `decodeWholeOne_eq` ties the **`Array`** entry point to the specification, and `decodeWholeOneBytes_spec` states the same for the **`Bytes`** one at the caller's own index |
+| was missing                                      | what it blocked downstream                                                                                                                                                        | now                                                                                                                                                                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a total-bijection `Iso` constructor              | writing a leaf's `law` by hand, in `UInt8`/`UInt16`/`UInt32` coercion lemmas                                                                                                      | `Iso.ofTotal f g hgf hfg` — law discharged from two round-trip equations                                                                                                                                              |
+| a **leaf** `Iso` constructor (partial both ways) | every rejecting leaf (`"256"` is not a bijection with an octet) rewriting `Iso.law`'s case split by hand; `ofTotal` covers only a bijection, which no rejecting leaf is (`UX-10`) | `Iso.ofPartial f g hl hr` — the two domain-restricted halves, each proved at the type it holds at                                                                                                                     |
+| `ConsumesByte` for `seq`/`iso`                   | every composed codec proved productivity by hand (`lean-basen` does exactly this, per block)                                                                                      | `seqConsumesByte`, `isoConsumesByte`                                                                                                                                                                                  |
+| `ConsumesByte` for `choice`                      | an alternation was **undecodable whole-input** by the correct decoder (`decodeWholeOne`), while the head-committing trap (`decodeFullArray`) accepted it                          | `choiceConsumesByte`; and the two **negatives**, stated so the bound is learnable without compiling: `not_optionalConsumesByte`, `not_manyUpTo_consumesByte`                                                          |
+| a single-value decode entry point                | a leaf author could only decode a _repetition_; `decodeOne` is committed-choice and unwired                                                                                       | `decodeWholeOne` / `decodeWholeOneBytes`; `decodeWholeOne_eq` ties the **`Array`** entry point to the specification, and `decodeWholeOneBytes_spec` states the same for the **`Bytes`** one at the caller's own index |
 
 None of these names a format, an endianness, or a width — they are the shape every
 leaf needs, which is why they belong in core and the leaves do not.
