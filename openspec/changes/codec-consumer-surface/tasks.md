@@ -60,15 +60,32 @@ The measure is in `design.md` D2's correction: the plan asked for
 the paper's law is the membership one and it carries **no** hypothesis. The tasks below
 are the corrected set. Do not implement the superseded statement.
 
-- [ ] 2.1 Add `relRepeat_singleton` to `Codec/Codec.lean` beside `relRepeat_cons` —
+- [x] 2.1 Add `relRepeat_singleton` to `Codec/Codec.lean` beside `relRepeat_cons` —
       `relRepeat R [x] n s ↔ R x s`. It is the rung that collapses a length-1 list
       against the whole string **without** `huniq`, and §2.2/§2.3 read off it. A proof
       is in `scratch/s21-law.lean`. Verify: `#print axioms` is `[propext, Quot.sound]`-only.
-- [ ] 2.2 Add `Rel_of_encodeWhole` to `Codec/Packed.lean` — the paper's law at the wired
+      **Landed** (commit `ee407a1`), with `splice_full` as its helper (a splice at the
+      full length with a zero-length tail reassembles nothing). Gate `453 = 371 + 82`.
+      Note for the next reader: `n - n` is **not** definitional to `0` in this
+      toolchain, so the empty tail has to be transported by an explicit equation
+      (`(Nat.sub_self n) ▸ emptyBytes`) rather than by `rfl` — that, not the tactics,
+      was where the proof spent its time.
+- [x] 2.2 Add `Rel_of_encodeWhole` to `Codec/Packed.lean` — the paper's law at the wired
       surface: `encodeWhole d x = some a → Rel d x (arrayToBytes a)`, **no hypothesis**,
       composed from `encodeWhole_eq` and `encode_rel`. This is the law `Bench.lean:869`
       checks at run time, in the shape the paper states it. Verify: `#print axioms`
       clean; it is a composition, not a new argument.
+      **Landed** (commit `661188c`) as **four** declarations, because the `Array`↔`Bytes`
+      bridge it needs did not exist: `Rel_of_encodeWhole` plus `size_eq_of_toList`
+      (`[propext]`), `arrayToBytes_eq_of_toList` and `arrayToBytes_cast_eq`
+      (both `[propext, Quot.sound]`). Two implementation facts the next reader needs:
+      the pointwise comparison must go through `getElem?` and `Option.some.inj` — the
+      `getElem` form's dependent index is what makes the naive rewrite fail; and
+      `Codec/Packed.lean` now imports `Codec.Sound` (it needs `encode_rel`, and `Sound`
+      never mentions anything from `Packed`, measured, so there is no cycle).
+      Written with `cases` rather than `match` on the `Option`: `match` emitted a
+      `brecOn.go` compiler worker and moved `defnInfo` 353 → 354, measured by reverting
+      the file and re-running the census. Gate `457 = 375 + 82`, defs `143` unchanged.
 - [ ] 2.3 Add `decodeWholeOne_encodeWhole_of_unambiguous` — the committed view's
       roundtrip, with `Unambiguous d` (strictly weaker than `huniq`, and implied by a
       leaf's `Iso.law`) named in the statement rather than assumed, plus its `Bytes`
