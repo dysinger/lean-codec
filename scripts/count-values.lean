@@ -89,7 +89,7 @@ def countValues : CommandElabM (Array Name × Array Name × Nat × Nat) := do
 point of this file: if a combinator is added or removed, this fails and whoever moved
 the tree must decide whether the README sentence moves with it — which is exactly the
 decision a silent count change would have hidden. -/
-def expectedIsoValues : Nat := 19
+def expectedIsoValues : Nat := 20
 def expectedCodecValues : Nat := 12
 
 open Lean Elab Command in

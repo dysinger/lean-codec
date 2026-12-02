@@ -161,9 +161,25 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
 
 ## 3. `codec`: two constructors and a docstring
 
-- [ ] 3.1 Add `Iso.ofPartial` to `Codec/Iso.lean` (three lines, one law), for a forward
+- [x] 3.1 Add `Iso.ofPartial` to `Codec/Iso.lean` (three lines, one law), for a forward
       function whose inverse exists only on the image. Verify: `[propext, Quot.sound]`-only;
       a leaf that needed `ofTotal`'s two round trips now needs one law.
+      **Landed as `Iso.ofPartial f g hl hr`** — two **partial** functions
+      (`α → Option β`, `β → Option α`) and the two domain-restricted halves of
+      `Iso.law`. Three laws name it, because §1.8's definition-coverage check is a
+      mention proxy: `ofPartial_apply` and `ofPartial_unapply` (`rfl` projections,
+      **axiom-free**) and `ofPartial_roundtrip` (**axiom-free**, measured — the gate's
+      stated-footprint arm corrected a first draft that guessed `[propext]`-only from
+      inspection, which is the arm working).
+      **What it saves, stated precisely rather than as "one law":** it does not remove
+      a _hypothesis_ — `Iso.law` IS the biconditional and `hl`/`hr` are its halves — it
+      removes the `constructor`/`intro`/`Option.some.inj` boilerplate every leaf was
+      rewriting, and it lets both directions be `Option`-valued, which `ofTotal`'s two
+      **total** round trips cannot express at all (a rejecting leaf is not a bijection).
+      Verified by a leaf in `scratch/s31-leaf.lean` (a decimal digit into `Fin 10`):
+      both halves prove at their natural types, `digitIso.apply 55 = some 7`,
+      `digitIso.apply 120 = none`, and the roundtrip law is
+      `Iso.ofPartial_roundtrip`'s conclusion rather than a hand-written case split.
 - [ ] 3.2 Correct `README.md`'s claim that `ofTotal` covers the partial case
       (`UX-10`), and state `ofPartial` beside it. Verify: the claim matches the measured
       type.
@@ -171,6 +187,12 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       (`decodeWholeOneBytes`/`encodeWhole`) with a three-line example, before the module
       list. Verify: `import Codec` shows a startable path; the module list follows it.
 - [ ] 3.4 Pin 3.1 and re-derive the constants. Verify: green.
+      **Landed with 3.1**, since a public theorem cannot land unpinned. Gate
+      **`451 = 382 + 69`**, defs **`144 = 119 + 25`** (the def count moves: `ofPartial`
+      is a new public `def`, mentioned by its three laws), `thmInfo` 804, census
+      `defnInfo` 355, footprint **170/169**, vocabulary unchanged at 158/0/159.
+      The value walk also moved: `Iso`-valued definitions **19 → 20**
+      (`scripts/count-values.lean` found it and `README` said 19 — the arm fired).
 
 ## 4. `basen`: the numeral reader a grammar needs
 

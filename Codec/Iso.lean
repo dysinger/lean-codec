@@ -102,6 +102,55 @@ def ofTotal {α : Type u} {β : Type v} (f : α → β) (g : β → α)
       show some (f (g b)) = some b
       rw [hfg]
 
+/-- **The leaf form: a pair of partial functions that are inverse *on their domains*.**
+
+`ofTotal` is the bijection form — it asks for two **total** round trips, and no rejecting
+leaf is a bijection (`"256"` is rejected by an octet, `"g"` by a hex group). The leaf's
+proof has a different shape: a partial `apply` and a partial `unapply`, each inverted
+**where it is defined**. This constructor takes `Iso.law` split into its two usable
+halves, so a leaf writes one direction per side instead of one case split per pair.
+
+**What this does and does not save, stated precisely.** It does **not** remove a
+hypothesis: `Iso.law` is `∀ a b, apply a = some b ↔ unapply b = some a`, and the two
+arguments here are exactly that biconditional's halves. What it removes is the
+**`constructor`/`intro`/`rstrip` boilerplate** every leaf was rewriting — the two halves
+are the two round trips a leaf proves anyway, at the type it proves them at.
+
+Deliberately **not** `ofTotal`-shaped with an extra case: a `∀ a b` hypothesis that only
+applies on one side of an `Option` match is what consumers were writing by hand
+(`UV-10`, `openspec/reviews/api-consumer-fit.md`). -/
+def ofPartial {α : Type u} {β : Type v} (f : α → Option β) (g : β → Option α)
+    (hl : ∀ a b, f a = some b → g b = some a)
+    (hr : ∀ a b, g b = some a → f a = some b) : Iso α β where
+  apply := f
+  unapply := g
+  law := fun a b => ⟨hl a b, hr a b⟩
+
+/-- `ofPartial`'s forward direction is the function it was given. -/
+@[simp] theorem ofPartial_apply {α : Type u} {β : Type v} (f : α → Option β)
+    (g : β → Option α) (hl : ∀ a b, f a = some b → g b = some a)
+    (hr : ∀ a b, g b = some a → f a = some b) (a : α) :
+    (ofPartial f g hl hr).apply a = f a :=
+  rfl
+
+/-- `ofPartial`'s backward direction is the function it was given. -/
+@[simp] theorem ofPartial_unapply {α : Type u} {β : Type v} (f : α → Option β)
+    (g : β → Option α) (hl : ∀ a b, f a = some b → g b = some a)
+    (hr : ∀ a b, g b = some a → f a = some b) (b : β) :
+    (ofPartial f g hl hr).unapply b = g b :=
+  rfl
+
+/-- **`ofPartial` is inverse on its domain** — the leaf's own roundtrip, in the
+direction a rejecting leaf can prove: whatever the forward direction accepts comes back
+unchanged. **Axiom-free** — measured by `#print axioms`, and the gate's stated-footprint
+arm is what corrected an earlier draft that guessed at this line. -/
+theorem ofPartial_roundtrip {α : Type u} {β : Type v} (f : α → Option β)
+    (g : β → Option α) (hl : ∀ a b, f a = some b → g b = some a)
+    (hr : ∀ a b, g b = some a → f a = some b) {a : α} {b : β}
+    (h : (ofPartial f g hl hr).apply a = some b) :
+    (ofPartial f g hl hr).unapply b = some a :=
+  (ofPartial f g hl hr).law a b |>.1 h
+
 /-! ## Category structure -/
 
 /-- `Iso` is a category: identity is the total isomorphism `some`. -/

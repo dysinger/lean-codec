@@ -40,8 +40,8 @@ counted. That sentence was false. What is now true, and asserted by the
 
 | `ConstantInfo` constructor | in the universe? | count today |
 | --- | --- | --- |
-| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **800** counted, **448** in the universe |
-| `defnInfo` | **yes** — the mention proxy | 354 |
+| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **804** counted, **451** in the universe |
+| `defnInfo` | **yes** — the mention proxy | 355 |
 | `opaqueInfo` | **NO, and that is a hole** — printed, so a non-zero count is loud | **0** |
 | `axiomInfo` | **NO, and that is a hole** — printed | **0** |
 | `inductInfo` / `ctorInfo` / `recInfo` / `quotInfo` | no — types and compiler machinery, no body to check | 8 / 14 / 8 / 0 |
@@ -142,11 +142,11 @@ failure mode. **It is not soundness.**
 
 ## Current state
 
-**448** public theorems are covered, by a partition with no third route:
+**451** public theorems are covered, by a partition with no third route:
 
 | side | count | what it is |
 | --- | --- | --- |
-| gated (`gatedNames`) | **379** | footprint pinned by `#print axioms` |
+| gated (`gatedNames`) | **382** | footprint pinned by `#print axioms` |
 | allowlisted (`generatedAuxAllowlist`) | **69** | not a law; reason recorded in place |
 | un-gated and unlisted | **0** | a build failure, by construction |
 
@@ -160,9 +160,9 @@ Gated footprint distribution — **generated** from the same `collectAxioms` res
 | `[propext, Quot.sound]` | 243 |
 | `[propext]` | 101 |
 | `[Quot.sound]` | 7 |
-| axiom-free | 28 |
+| axiom-free | 31 |
 | anything else | 0 |
-| **total** | **379** |
+| **total** | **382** |
 
 `[propext, Classical.choice, Quot.sound]` rows: **0** — every gated law is
 inside the discipline.
@@ -172,8 +172,8 @@ Definitions, by the third check:
 
 | side | count | what it is |
 | --- | --- | --- |
-| public `def`s (after dropping compiler machinery) | **143** | the universe |
-| named by a gated theorem's type | **118** | *mentioned* — the proxy's whole measurement (a mention, not a strength claim) |
+| public `def`s (after dropping compiler machinery) | **144** | the universe |
+| named by a gated theorem's type | **119** | *mentioned* — the proxy's whole measurement (a mention, not a strength claim) |
 | `definitionSurfaceAllowlist` | **25** | no law; reason recorded in place |
 | silent | **0** | a build failure, by construction |
 
@@ -1604,6 +1604,9 @@ def gatedNames : List Lean.Name := [
   ,`Iso.map_fst_reverse_eq_some
   ,`Iso.map_swap_eq_none
   ,`Iso.map_swap_eq_some
+  ,`Iso.ofPartial_apply
+  ,`Iso.ofPartial_roundtrip
+  ,`Iso.ofPartial_unapply
   ,`Iso.prod_apply_eq_some
   ,`Iso.prod_unapply_eq_some
   ,`Iso.subset_apply_eq_some
@@ -1997,15 +2000,15 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 448
+  let expectedPub := 451
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
-  let expectedGated := 379
+  let expectedGated := 382
   let expectedAllow := 69
-  let expectedDefs := 143
-  let expectedMentioned := 118
+  let expectedDefs := 144
+  let expectedMentioned := 119
   let expectedDefAllow := 25
   let mut bad : Array String := #[]
   if pub.size != expectedPub then
@@ -2173,8 +2176,8 @@ run_cmd do
   -- who had already stopped reading the log. So the census asserts, and the header's
   -- cells are bound to these same constants *by the reader arm* (below), which is what
   -- makes the two halves of the defect impossible to fix separately (NB-N4).
-  let expectedThm := 800
-  let expectedDef := 354
+  let expectedThm := 804
+  let expectedDef := 355
   let expectedInduct := 8
   let expectedCtor := 14
   let expectedRec := 8
@@ -2364,7 +2367,7 @@ There are three numbers, not one, and they move for **different** reasons:
 
 Update all three **together with the log line**, and read the log for the current values
 rather than trusting these constants. -/
-def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (169, 168, 0, 0, 13)
+def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (170, 169, 0, 0, 13)
 
 /-- **The footprint vocabulary: ONE list, in matching order, read by everything.**
 
@@ -4557,6 +4560,15 @@ why it was fixed instead of documented.
 /-- info: 'Iso.map_swap_eq_some' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Iso.map_swap_eq_some
+/-- info: 'Iso.ofPartial_apply' does not depend on any axioms -/
+#guard_msgs in
+#print axioms Iso.ofPartial_apply
+/-- info: 'Iso.ofPartial_roundtrip' does not depend on any axioms -/
+#guard_msgs in
+#print axioms Iso.ofPartial_roundtrip
+/-- info: 'Iso.ofPartial_unapply' does not depend on any axioms -/
+#guard_msgs in
+#print axioms Iso.ofPartial_unapply
 /-- info: 'Iso.prod_apply_eq_some' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Iso.prod_apply_eq_some
