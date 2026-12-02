@@ -52,18 +52,39 @@ delta and this change live in `lean-codec`. Commit per section.
 
 ## 2. `codec`: the roundtrip at the wired surface
 
-- [ ] 2.1 Add `decodeWholeOne_encodeWhole` to `Codec/Packed.lean` — the law
-      `Bench.lean:869` checks at run time, as a theorem. Verify: `#print axioms` clean;
-      it is the composition of the three existing theorems, not a new argument.
-- [ ] 2.2 Add its `Bytes` twin (`decodeWholeOneBytes_encodeWholeBytes` or the naming the
-      module's conventions dictate). Verify: clean; the two share one proof body.
-- [ ] 2.3 Add `decodeWholeOneBytes_spec` naming the `Bytes`↔`Array` link (`UX-16`), then
-      **delete** the README paragraph that documents the gap rather than the theorem.
-      Verify: the paragraph is gone; `grep` finds no remaining claim of a missing link.
-- [ ] 2.4 Prove the reviewer's `UX-7` counterexample fails the new law: a `choice` whose
-      `Iso` renders one of two arities must violate `decodeWholeOne_encodeWhole`. Verify:
-      written as a probe in `scratch/`, it fails — recording that the law has teeth.
-- [ ] 2.5 Pin 2.1–2.3 and re-derive the constants. Verify: green.
+**§2 was re-scoped 2026-12-01 after the §2.1 law as first written failed to close.**
+The measure is in `design.md` D2's correction: the plan asked for
+`decodeWholeOne_encodeWhole` **unconditionally**, which reduces to
+`decodeFull … = some [x]` and therefore needs `huniq`; `PAPER.md`'s `parse` is the
+**list** of all results, and `decodeFullArrayRoot` "searches, it does not commit", so
+the paper's law is the membership one and it carries **no** hypothesis. The tasks below
+are the corrected set. Do not implement the superseded statement.
+
+- [ ] 2.1 Add `relRepeat_singleton` to `Codec/Codec.lean` beside `relRepeat_cons` —
+      `relRepeat R [x] n s ↔ R x s`. It is the rung that collapses a length-1 list
+      against the whole string **without** `huniq`, and §2.2/§2.3 read off it. A proof
+      is in `scratch/s21-law.lean`. Verify: `#print axioms` is `[propext, Quot.sound]`-only.
+- [ ] 2.2 Add `Rel_of_encodeWhole` to `Codec/Packed.lean` — the paper's law at the wired
+      surface: `encodeWhole d x = some a → Rel d x (arrayToBytes a)`, **no hypothesis**,
+      composed from `encodeWhole_eq` and `encode_rel`. This is the law `Bench.lean:869`
+      checks at run time, in the shape the paper states it. Verify: `#print axioms`
+      clean; it is a composition, not a new argument.
+- [ ] 2.3 Add `decodeWholeOne_encodeWhole_of_unambiguous` — the committed view's
+      roundtrip, with `Unambiguous d` (strictly weaker than `huniq`, and implied by a
+      leaf's `Iso.law`) named in the statement rather than assumed, plus its `Bytes`
+      twin. Verify: clean; the hypothesis is visible at the declaration. **Do not**
+      state a hypothesis-free `decodeWholeOne_encodeWhole` — it is false.
+- [ ] 2.4 Add `decodeWholeOneBytes_spec` naming the `Bytes`↔`Array` link (`UX-16`) —
+      the 6-line composition `decodeWholeOneBytes_eq ∘ decodeWholeOne_eq` — then
+      **delete** the `README.md` paragraph that documents the gap rather than the
+      theorem. Verify: the paragraph is gone; `grep` finds no remaining claim of a
+      missing link.
+- [ ] 2.5 Prove the reviewer's `UX-7` counterexample fails the new law: a `choice` whose
+      `Iso` renders one of two arities violates `Rel_of_encodeWhole`. Verify: written as
+      a probe in `scratch/`, it closes — the law has teeth, and it has them
+      **unconditionally**, which the singleton form did not.
+- [ ] 2.6 Pin 2.1–2.4 and re-derive the constants. Verify: green; delete one
+      `gatedNames` entry and confirm the build fails naming it.
 
 ## 3. `codec`: two constructors and a docstring
 
@@ -163,7 +184,7 @@ Quot.sound]`-only.
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `UX-5`         | `ConsumesByte (choice ps)` absent, so the correct decoder is unreachable                                                                                                  | 1.1, 1.3–1.4                                                  |
 | `UX-5b`        | `manyUpTo` has **no** `ConsumesByte` at any `n`, so `decodeWholeOne` is unreachable for it entirely — found by attempting 1.2, corrected in `codec-manyupto-consumesbyte` | 1.2                                                           |
-| `UX-7`/`UX-16` | no roundtrip law at the wired surface; the gap is documented, not closed                                                                                                  | 2.1–2.4                                                       |
+| `UX-7`/`UX-16` | no roundtrip law at the wired surface; the gap is documented, not closed                                                                                                  | 2.1–2.5                                                       |
 | `UX-4`         | the inverse of `toNat` is not exported; a numeral `Iso.law` is unprovable                                                                                                 | 5.1                                                           |
 | `UX-3`         | `numeralText` imposes decimal canonicality on every radix; `"0007"` rejected at 16                                                                                        | 4.2–4.5                                                       |
 | `UX-10`        | `Iso.ofTotal` needs two round trips, so it does not cover the leaf it advertises                                                                                          | 3.1–3.2                                                       |

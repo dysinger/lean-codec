@@ -190,10 +190,28 @@ Every `Codec` SHALL be invertible, and the **roundtrip SHALL be stated at the su
 consumer runs**, not only at the interpreter's internal pair.
 
 `Codec.roundtrip` is stated over `decode`/`encode`; a consumer runs
-`decodeWholeOneBytes`/`encodeWhole`. Composing the three existing theorems _should_
-give the consumer's law, and there was **no** theorem stating it — the bench checked it
-at run time, which is evidence and not a theorem, and lives outside `Codec/`.
-A consumer's only feedback about a wrong codec was an `#eval` that returned `none`.
+`encodeWhole`, and then one of the whole-input decoders. Composing the existing
+theorems _should_ give the consumer's law, and there was **no** theorem stating it —
+the bench checked it at run time, which is evidence and not a theorem, and lives
+outside `Codec/`. A consumer's only feedback about a wrong codec was an `#eval` that
+returned `none`.
+
+**The law SHALL be stated in the paper's shape, not in a singleton shape.**
+`PAPER.md`'s `parse` is `[x | (x, "") ← p s]` — the list of **all** full-consumption
+results — and `decodeFullArrayRoot`'s own docstring records that it "searches, it does
+not commit". So the committed single-value decoder is a _view_ of the specification,
+not the specification; a law stated only at that view imports a uniqueness hypothesis
+the paper never has.
+
+**Corrected 2026-12-01 (measured, not argued).** An earlier revision of this
+delta — and of `design.md` D2, and of task 2.1 — asked for
+`decodeWholeOne_encodeWhole` **unconditionally**. That statement is not a composition
+of existing theorems: `decodeWholeOne d h a = some x` reduces through
+`decodeWholeOne_eq` to `decodeFull d h a.size (arrayToBytes a) = some [x]`, and
+pinning `decodeFull`'s returned list to a _given_ full-consumption result **is**
+`decodeFull_spec`'s second direction, which hypothesis-checks full-consumption
+uniqueness (`Codec/Decode.lean`, the `decodeFull`/`decodeRepeat` section). The
+hypothesis-free statement is the membership one, and it is the paper's.
 
 #### Scenario: An Iso carries its inverse law
 
@@ -203,15 +221,26 @@ A consumer's only feedback about a wrong codec was an `#eval` that returned `non
 
 #### Scenario: Encoding then decoding at the wired surface returns the value
 
-- **WHEN** `encodeWhole d x = some a` for a `Codec d` with its `ConsumesByte` witness
-- **THEN** `decodeWholeOne d h a = some x` follows from `decodeWholeOne_encodeWhole`,
-  and the `Bytes n` twin states the same for `decodeWholeOneBytes`/the `Bytes` encoder.
+- **WHEN** `encodeWhole d x = some a`
+- **THEN** `Rel d x (arrayToBytes a)` holds — the encoded value is among the results
+  the specification decodes the encoded bytes to — and the theorem is
+  `Rel_of_encodeWhole`, stated with **no** hypothesis beyond the equation.
+- **AND** the `Bytes n` twin states the same for `encodeWholeBytes`'s output.
+
+#### Scenario: The committing decoder's result, where it is used, is named with its cost
+
+- **WHEN** a consumer runs `decodeWholeOne`/`decodeWhole`, the committed views of the
+  specification rather than the specification
+- **THEN** the singleton form of the roundtrip is stated with the uniqueness hypothesis
+  that buys it, and that hypothesis is named in the statement rather than assumed, so
+  a caller without it cannot get a false law by citing the theorem.
 
 #### Scenario: A broken codec fails a theorem, not just an eval
 
 - **WHEN** a consumer's `Iso` renders only one of two arities in a `choice`
-- **THEN** that codec violates `decodeWholeOne_encodeWhole`, so the failure is a proof
-  obligation at the call site rather than a `none` discovered at run time.
+- **THEN** that codec violates the roundtrip at the wired surface — the encoded value
+  is not among the results the bytes decode to — so the failure is a proof obligation
+  at the call site rather than a `none` discovered at run time.
 
 #### Scenario: The `Bytes` link is named, not documented
 

@@ -68,10 +68,10 @@ spec delta and task 1.2 simultaneously, which is why the fix is its own change.
 
 ### D2 — The roundtrip law goes at the pair a consumer runs, not at the interpreter's pair
 
-`Codec.roundtrip` holds over `decode`/`encode`. A consumer runs
-`decodeWholeOneBytes`/`encodeWhole`. Three theorems compose to the consumer's law —
-and **no theorem states it**. `Bench.lean:869` checks it at run time, which is
-evidence and not a proof, and lives outside `Codec/`, so it is not in the axiom gate.
+`Codec.roundtrip` holds over `decode`/`encode`. A consumer runs `encodeWhole` and then
+one of the whole-input decoders. The composition to the consumer's law exists — and
+**no theorem states it**. `Bench.lean:869` checks it at run time, which is evidence and
+not a proof, and lives outside `Codec/`, so it is not in the axiom gate.
 
 The reviewer hit a real bug (a `choice` whose `Iso` rendered one of two arities) and
 the **only** thing that caught it was an `#eval` returning `none`. That is the defect:
@@ -79,6 +79,73 @@ the law existed in principle, in three pieces, and nothing named it where it is 
 
 `decodeWholeOne_encodeWhole` and its `Bytes` twin. Fifteen lines, and it converts a
 class of silent downstream bugs into a proof obligation.
+
+**Correction, measured 2026-12-01 — the law above is the wrong shape, and the right one
+is stronger.** D2 as first written asked for
+
+```lean
+theorem decodeWholeOne_encodeWhole … (he : encodeWhole d x = some a) :
+    decodeWholeOne d h a = some x          -- NOT provable as stated
+```
+
+I attempted the proof the plan asked for and it did not close. The reason is not a
+missing tactic. `decodeWholeOne_eq` reduces the goal to
+`decodeFull d h a.size (arrayToBytes a) = some [x]`, and getting from "`[x]` is _a_
+full-consumption result" to "`decodeFull` returns exactly `[x]`" **is**
+`decodeFull_spec`'s second direction — which hypothesis-checks full-consumption
+uniqueness (`huniq`). `Codec/Decode.lean`'s section on that pair says so in one line:
+that biconditional "pins the returned list to `xs` **given full-consumption
+uniqueness**". So the task's claim — "the composition of the three existing theorems,
+not a new argument" — was false, and the hypothesis it needs is the one `README.md`
+`[W3]` already records as "a hypothesis for every codec but `Codec.byte`".
+
+**Reading `PAPER.md` says which way to fix it, and it is not "add the hypothesis".**
+
+The paper has exactly **one** parse semantics (`PAPER.md:477`):
+
+```haskell
+parse (Parser p) s = [x | (x, "") ← p s]        -- the LIST of all results
+```
+
+"The parse function returns a list of α's because our parser implementation supports
+nondeterminism through the list monad, and therefore **can return several possible
+results**." The library's `decodeFullArrayRoot` is that search with a first-success
+witness — its own docstring says **"It searches, it does not commit"** — so `huniq` is
+not a property of the paper's semantics. It is the toll for reading a list as a list of
+length ≤ 1. The plan paid that toll _and wrote the invoice into the specification_.
+
+So the law is restated in the paper's shape, and it is **hypothesis-free**:
+
+```lean
+theorem Rel_of_encodeWhole {α : Type} (d : Codec α) (x : α) (a : Array UInt8)
+    (he : encodeWhole d x = some a) :
+    Rel d x (arrayToBytes a)          -- `[propext, Quot.sound]`-only, no hypothesis
+```
+
+That is `encode_rel` read through `encodeWhole_eq`: the encoded value is among the
+results the specification decodes the encoded bytes to. It is stronger than the
+singleton form in the sense that matters — it is _unconditionally true of every
+codec_, where the singleton form is true only of the codecs that happen to be unique —
+and it is exactly the scenario the spec needs, because a codec whose `Iso` renders one
+of two arities **fails it**: its encoded value is not in the result list at all.
+
+The committed view is then stated as the **narrowed** form it is, with its cost named
+at the declaration, and the singleton case gets one reusable rung:
+
+```lean
+theorem relRepeat_singleton {α : Type} (R : α → {m : Nat} → Bytes m → Prop)
+    (x : α) {n : Nat} (s : Bytes n) : relRepeat R [x] n s ↔ R x s
+```
+
+`[propext, Quot.sound]`-only, proved. It is what closes the length-1 list against the
+whole string without `huniq`, and it is the missing rung for §2.2/§2.3. The singleton
+consumer law then needs only `Unambiguous d` — strictly weaker than `huniq`, and given
+for free by a leaf's own `Iso.law` — rather than the full uniqueness hypothesis.
+
+**This is not a weakening of the paper's law; it is a correction of a plan that had
+written a different, weaker law and called it the paper's.** Same defect class as
+`codec-manyupto-consumesbyte`'s `UX-5b`, found the same way: by attempting the proof
+the plan asked for.
 
 ### D3 — `readNumeralDigits` is the reader; `numeralText` is a filtered special case
 
