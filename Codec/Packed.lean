@@ -3,6 +3,7 @@
 
 import Codec.Decode
 import Codec.Encode
+import Codec.Sound
 import Codec.ByteSlice
 
 /-!
@@ -1763,6 +1764,96 @@ theorem encodeWhole_eq {α : Type} (d : Codec α) (x : α) :
     (encodeWhole d x).map (fun a : Array UInt8 => a.toList) =
       (encode d x).map (fun e => List.ofFn e.2) :=
   encodeArray_eq d x
+
+/-- **The `Array` size pinned by a `toList` equality**: if `a.toList = List.ofFn s` for
+`s : Bytes m`, then `a.size = m`. The bridge `encodeWhole_eq` gives is a *`List`
+equality*, so the `Array`'s size index has to be recovered from it before any `Fin`-read
+can be compared. `[propext]`-only. -/
+theorem size_eq_of_toList (a : Array UInt8) (m : Nat) (s : Bytes m)
+    (hb : a.toList = List.ofFn s) : a.size = m := by
+  have h1 : a.toList.length = m := by rw [hb, List.length_ofFn]
+  have h2 : a.toList.length = a.size := Array.length_toList
+  omega
+
+/-- **Reading an `Array` and a `Bytes` that share one `toList`/`ofFn` description.**
+This is the pointwise transport `encodeWhole_eq` needs: the two carriers hold the same
+bytes in the same order. Read through `getElem?` rather than `getElem`, because the
+latter's dependent index is what makes the naive rewrite fail — `getElem?` is
+non-dependent and `Option.some.inj` returns to the `Fin` form. `[propext,
+Quot.sound]`-only. -/
+theorem arrayToBytes_eq_of_toList (a : Array UInt8) (m : Nat) (s : Bytes m)
+    (hb : a.toList = List.ofFn s) (i : Fin m) :
+    a[i.val]'(by rw [size_eq_of_toList a m s hb]; exact i.isLt) = s i := by
+  have hsz := size_eq_of_toList a m s hb
+  have hlen : i.val < a.toList.length := by
+    have h1 : a.toList.length = m := by rw [hb, List.length_ofFn]
+    omega
+  have hArr : a[i.val]? = some (a[i.val]'(by rw [hsz]; exact i.isLt)) :=
+    Array.getElem?_eq_getElem (by rw [hsz]; exact i.isLt)
+  have hL : a[i.val]? = some (a.toList[i.val]'hlen) := by
+    rw [← Array.getElem?_toList (xs := a) (i := i.val)]
+    exact List.getElem?_eq_getElem hlen
+  rw [hArr] at hL
+  have hkey : a.toList[i.val]'hlen = s i := by
+    have hc : a.toList[i.val]? = (List.ofFn s)[i.val]? := by rw [hb]
+    rw [List.getElem?_eq_getElem hlen] at hc
+    have hofn : (List.ofFn s)[i.val]? = some (s i) := by
+      rw [List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact i.isLt)]
+      exact congrArg some (List.getElem_ofFn (f := s) (i := i.val)
+        (by rw [List.length_ofFn]; exact i.isLt))
+    rw [hofn] at hc
+    exact Option.some.inj hc
+  rw [Option.some.inj hL, hkey]
+
+/-- The byte-string form of the pointwise transport: the size-cast of `arrayToBytes a`
+is `s`. `[propext, Quot.sound]`-only. -/
+theorem arrayToBytes_cast_eq (a : Array UInt8) (m : Nat) (s : Bytes m)
+    (hb : a.toList = List.ofFn s) :
+    (cast (congrArg Bytes (size_eq_of_toList a m s hb)) (arrayToBytes a)) = s := by
+  have hsz : a.size = m := size_eq_of_toList a m s hb
+  subst hsz
+  apply Bytes.ext
+  intro i
+  show (arrayToBytes a) i = s i
+  exact arrayToBytes_eq_of_toList a _ s hb i
+
+/-- **The roundtrip at the wired surface, stated in the paper's shape and
+hypothesis-free.** What `encodeWhole` emits decodes to a byte string whose results
+include the value it encoded: `Rel d x (arrayToBytes a)`.
+
+**This is the law `Bench.lean` checks at run time, and the shape `PAPER.md` states.**
+The paper's `parse` is `[x | (x, "") ← p s]` — the *list* of all full-consumption
+results — and `decodeFullArrayRoot` "searches, it does not commit", so the value being
+*among* the results is the faithful statement and needs no uniqueness premise.
+
+**A singleton form is strictly weaker, and must not be stated in place of this.**
+`decodeWholeOne d h a = some x` reduces (by `decodeWholeOne_eq`) to
+`decodeFull d h a.size (arrayToBytes a) = some [x]`, and pinning `decodeFull`'s returned
+list to a *given* full-consumption result is `decodeFull_spec`'s second direction — which
+hypothesis-checks full-consumption uniqueness (`huniq`, see `Codec.Sound`). The
+committed view's roundtrip is stated separately, with that hypothesis named.
+
+Composed from the encoder-soundness law and this module's own refinement; written as
+plain prose so the footprint claim above stays this declaration's own and is not
+attributed to a neighbouring name by the gate's proximity rule. `[propext,
+Quot.sound]`-only. -/
+theorem Rel_of_encodeWhole {α : Type} (d : Codec α) (x : α) (a : Array UInt8)
+    (he : encodeWhole d x = some a) : Rel d x (arrayToBytes a) := by
+  have hbits := encodeWhole_eq d x
+  rw [he] at hbits
+  simp only [Option.map_some] at hbits
+  cases henc : encode d x with
+  | none => rw [henc] at hbits; simp at hbits
+  | some p =>
+    obtain ⟨m, s⟩ := p
+    rw [henc] at hbits
+    simp only [Option.map_some, Option.some.injEq] at hbits
+    have hcast : Rel d x
+        (cast (congrArg Bytes (size_eq_of_toList a m s hbits)) (arrayToBytes a)) := by
+      rw [arrayToBytes_cast_eq a m s hbits]
+      exact encode_rel d x henc
+    have hsz : a.size = m := size_eq_of_toList a m s hbits
+    exact (Rel_cast d x hsz (arrayToBytes a)).1 hcast
 
 /-- The `Array`-accumulating repetition encoder: fold `encodeArray` over the value
 list, appending into one contiguous buffer.

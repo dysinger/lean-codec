@@ -40,7 +40,7 @@ counted. That sentence was false. What is now true, and asserted by the
 
 | `ConstantInfo` constructor | in the universe? | count today |
 | --- | --- | --- |
-| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **804** counted, **453** in the universe |
+| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **809** counted, **457** in the universe |
 | `defnInfo` | **yes** — the mention proxy | 353 |
 | `opaqueInfo` | **NO, and that is a hole** — printed, so a non-zero count is loud | **0** |
 | `axiomInfo` | **NO, and that is a hole** — printed | **0** |
@@ -142,11 +142,11 @@ failure mode. **It is not soundness.**
 
 ## Current state
 
-**453** public theorems are covered, by a partition with no third route:
+**457** public theorems are covered, by a partition with no third route:
 
 | side | count | what it is |
 | --- | --- | --- |
-| gated (`gatedNames`) | **371** | footprint pinned by `#print axioms` |
+| gated (`gatedNames`) | **375** | footprint pinned by `#print axioms` |
 | allowlisted (`generatedAuxAllowlist`) | **82** | not a law; reason recorded in place |
 | un-gated and unlisted | **0** | a build failure, by construction |
 
@@ -157,12 +157,12 @@ Gated footprint distribution — **generated** from the same `collectAxioms` res
 
 | footprint | count |
 | --- | --- |
-| `[propext, Quot.sound]` | 236 |
-| `[propext]` | 100 |
+| `[propext, Quot.sound]` | 239 |
+| `[propext]` | 101 |
 | `[Quot.sound]` | 7 |
 | axiom-free | 28 |
 | anything else | 0 |
-| **total** | **371** |
+| **total** | **375** |
 
 `[propext, Classical.choice, Quot.sound]` rows: **0** — every gated law is
 inside the discipline.
@@ -1259,6 +1259,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.Rel_manyUpTo
   ,`Codec.Rel_maybe_none
   ,`Codec.Rel_maybe_some
+  ,`Codec.Rel_of_encodeWhole
   ,`Codec.Rel_optional_none
   ,`Codec.Rel_optional_some
   ,`Codec.Rel_pure
@@ -1278,6 +1279,8 @@ def gatedNames : List Lean.Name := [
   ,`Codec.append_toArray_ofFn_concat
   ,`Codec.arrayToBytes_bytesToArray
   ,`Codec.arrayToBytes_bytesToArray_apply
+  ,`Codec.arrayToBytes_cast_eq
+  ,`Codec.arrayToBytes_eq_of_toList
   ,`Codec.array_bridge
   ,`Codec.array_readback
   ,`Codec.attach_eq_cons
@@ -1547,6 +1550,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.search_nil_right
   ,`Codec.seqConsumesByte
   ,`Codec.seqCountConsumesByte
+  ,`Codec.size_eq_of_toList
   ,`Codec.spec_at_advance
   ,`Codec.splice_add
   ,`Codec.splice_apply
@@ -1988,12 +1992,12 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 453
+  let expectedPub := 457
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
-  let expectedGated := 371
+  let expectedGated := 375
   let expectedAllow := 82
   let expectedDefs := 143
   let expectedMentioned := 118
@@ -2164,7 +2168,7 @@ run_cmd do
   -- who had already stopped reading the log. So the census asserts, and the header's
   -- cells are bound to these same constants *by the reader arm* (below), which is what
   -- makes the two halves of the defect impossible to fix separately (NB-N4).
-  let expectedThm := 804
+  let expectedThm := 809
   let expectedDef := 353
   let expectedInduct := 8
   let expectedCtor := 14
@@ -2355,7 +2359,7 @@ There are three numbers, not one, and they move for **different** reasons:
 
 Update all three **together with the log line**, and read the log for the current values
 rather than trusting these constants. -/
-def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (164, 160, 0, 0, 13)
+def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (166, 164, 0, 0, 13)
 
 /-- **The footprint vocabulary: ONE list, in matching order, read by everything.**
 
@@ -2613,7 +2617,7 @@ when they disagree, so a spelling removed from the vocabulary fails as a **blind
 count rather than as a mystery. Deleting one is the mutation test: remove
 `` "`[propext]" `` from `footprintClaimPhrases` and the arm fails naming the docstrings
 that spelling was reading. -/
-def expectedVocabularyCounts : Nat × Nat × Nat := (150, 0, 151)
+def expectedVocabularyCounts : Nat × Nat × Nat := (154, 0, 155)
 
 /-- The allowlisted theorems' footprint decomposition, **asserted term by term**.
 
@@ -3516,6 +3520,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.Rel_maybe_some' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Codec.Rel_maybe_some
+/-- info: 'Codec.Rel_of_encodeWhole' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.Rel_of_encodeWhole
 /-- info: 'Codec.Rel_optional_none' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Codec.Rel_optional_none
@@ -3573,6 +3580,12 @@ why it was fixed instead of documented.
 /-- info: 'Codec.arrayToBytes_bytesToArray_apply' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.arrayToBytes_bytesToArray_apply
+/-- info: 'Codec.arrayToBytes_cast_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.arrayToBytes_cast_eq
+/-- info: 'Codec.arrayToBytes_eq_of_toList' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.arrayToBytes_eq_of_toList
 /-- info: 'Codec.array_bridge' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.array_bridge
@@ -4380,6 +4393,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.seqCountConsumesByte' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.seqCountConsumesByte
+/-- info: 'Codec.size_eq_of_toList' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.size_eq_of_toList
 /-- info: 'Codec.spec_at_advance' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.spec_at_advance
