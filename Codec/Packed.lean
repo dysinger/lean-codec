@@ -2139,4 +2139,25 @@ theorem decodeWholeOneBytes_encodeWholeBytes_of_huniq {α : Type} (d : Codec α)
   rw [← decodeWholeBytes_eq, decodeWholeBytes_spec]
   exact (decodeFull_spec d h huniq s [x]).2 ((decodeRepeat_singleton_mem d h s x).2 hrel)
 
+/-- **The `Bytes n` singleton entry point decodes exactly the specification** — the
+`Bytes`-level statement `decodeWholeOne_eq` states for the `Array` carrier (`UX-16`).
+
+Until this theorem, a `Bytes n` caller had only `decodeWholeOneBytes_eq` (`rfl` to
+`decodeWholeOne`) and `decodeWholeOne_eq` (`Array`-indexed), so the link between the
+carrier they hold and the specification was a **two-step composition nothing named** —
+and `README.md` documented that gap. The composition is
+`decodeWholeOneBytes_eq` ∘ `decodeWholeOne_eq` ∘ the `bytesToArray` readback
+(`decodeWholeBytes_spec` supplies the readback half, so the index is the caller's own
+`n` and the buffer is `s` itself).
+
+`[propext, Quot.sound]`-only. -/
+theorem decodeWholeOneBytes_spec {α : Type} (d : Codec α) (h : ConsumesByte d) {n : Nat}
+    (s : Bytes n) (x : α) :
+    decodeWholeOneBytes d h s = some x ↔ decodeFull d h n s = some [x] := by
+  rw [decodeWholeOneBytes_eq, decodeWholeOne_eq]
+  -- the goal is `decodeWholeBytes`'s own body, so `decodeWholeBytes_spec` reads it
+  -- at the caller's index `n` over the caller's buffer `s`
+  show decodeFull d h (bytesToArray s).size (arrayToBytes (bytesToArray s)) = some [x] ↔ _
+  rw [← decodeWholeBytes_eq, decodeWholeBytes_spec]
+
 end Codec

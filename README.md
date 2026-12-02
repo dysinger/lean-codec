@@ -1557,12 +1557,12 @@ never one the leaves donate.
 no format.** What it now also ships are three _format-agnostic_ primitives, because
 every downstream leaf codec was otherwise blocked:
 
-| was missing                         | what it blocked downstream                                                                                                                               | now                                                                                                                                                                                                                                                                             |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a total-bijection `Iso` constructor | writing a leaf's `law` by hand, in `UInt8`/`UInt16`/`UInt32` coercion lemmas                                                                             | `Iso.ofTotal f g hgf hfg` — law discharged from two round-trip equations                                                                                                                                                                                                        |
-| `ConsumesByte` for `seq`/`iso`      | every composed codec proved productivity by hand (`lean-basen` does exactly this, per block)                                                             | `seqConsumesByte`, `isoConsumesByte`                                                                                                                                                                                                                                            |
-| `ConsumesByte` for `choice`         | an alternation was **undecodable whole-input** by the correct decoder (`decodeWholeOne`), while the head-committing trap (`decodeFullArray`) accepted it | `choiceConsumesByte`; and the two **negatives**, stated so the bound is learnable without compiling: `not_optionalConsumesByte`, `not_manyUpTo_consumesByte`                                                                                                                    |
-| a single-value decode entry point   | a leaf author could only decode a _repetition_; `decodeOne` is committed-choice and unwired                                                              | `decodeWholeOne` / `decodeWholeOneBytes`; `decodeWholeOne_eq` ties the **`Array`** entry point to the specification, and `decodeWholeOneBytes_eq` (`rfl`) bridges the `Bytes` one to it — the two **compose** to a `Bytes`-level statement, which is not itself a named theorem |
+| was missing                         | what it blocked downstream                                                                                                                               | now                                                                                                                                                                                                                   |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a total-bijection `Iso` constructor | writing a leaf's `law` by hand, in `UInt8`/`UInt16`/`UInt32` coercion lemmas                                                                             | `Iso.ofTotal f g hgf hfg` — law discharged from two round-trip equations                                                                                                                                              |
+| `ConsumesByte` for `seq`/`iso`      | every composed codec proved productivity by hand (`lean-basen` does exactly this, per block)                                                             | `seqConsumesByte`, `isoConsumesByte`                                                                                                                                                                                  |
+| `ConsumesByte` for `choice`         | an alternation was **undecodable whole-input** by the correct decoder (`decodeWholeOne`), while the head-committing trap (`decodeFullArray`) accepted it | `choiceConsumesByte`; and the two **negatives**, stated so the bound is learnable without compiling: `not_optionalConsumesByte`, `not_manyUpTo_consumesByte`                                                          |
+| a single-value decode entry point   | a leaf author could only decode a _repetition_; `decodeOne` is committed-choice and unwired                                                              | `decodeWholeOne` / `decodeWholeOneBytes`; `decodeWholeOne_eq` ties the **`Array`** entry point to the specification, and `decodeWholeOneBytes_spec` states the same for the **`Bytes`** one at the caller's own index |
 
 None of these names a format, an endianness, or a width — they are the shape every
 leaf needs, which is why they belong in core and the leaves do not.
@@ -1608,18 +1608,21 @@ in-tree caller**", and that is **false for one of them**:
 - **`Iso.ofTotal` and `decodeWholeOne` are genuinely caller-free**: no concrete codec
   lives here to call them, by design, and their consumers are the downstream repos.
   **One correction on the entry point's provenance** (`codec-audit-round-nine`'s review,
-  M-2): the sentence above says the entry point is "tied to the specification", and that
-  is true of `decodeWholeOne` (`Array UInt8`), whose law `decodeWholeOne_eq` names
-  `decodeFull` directly. It is _not_ a single theorem for the `Bytes`-level
-  `decodeWholeOneBytes` — that one has only `decodeWholeOneBytes_eq` (`rfl`) to
-  `decodeWholeOne`, so the `Bytes`-level link is a two-step composition nothing names.
-  Stated because a reader checking the claim will look for the theorem and not find it.
-  **The count is two, and it comes from an environment walk rather than a `grep`** —
-  `codec-drift-closure` §3.4: an earlier revision said "`grep -rn decodeWholeOne Codec/`
-  shows exactly those two laws", and that grep shows **thirteen** lines (two `def`s, two
-  theorems, and term occurrences), so the stated method did not show the claim it made.
-  The walk — every `thmInfo` in the `Codec`/`Iso` namespaces with `decodeWholeOne` in a
-  name component — returns exactly `decodeWholeOne_eq` and `decodeWholeOneBytes_eq`.
+  M-2): the sentence above says the entry point is "tied to the specification", and it
+  now holds of **both** carriers — `decodeWholeOne_eq` names `decodeFull` for
+  `Array UInt8`, and `decodeWholeOneBytes_spec` names it for `Bytes n` at the caller's
+  own index. (An earlier revision of this bullet recorded the opposite: the `Bytes`
+  link was a two-step composition nothing named, and that gap is now closed by the
+  theorem rather than documented.) **The count is five, and it comes from an
+  environment walk rather than a `grep`** — `codec-drift-closure` §3.4: an earlier
+  revision said "`grep -rn decodeWholeOne Codec/` shows exactly those two laws", and
+  that grep shows **thirteen** lines (two `def`s, two theorems, and term occurrences),
+  so the stated method did not show the claim it made. The walk — every `thmInfo` in
+  the `Codec`/`Iso` namespaces with `decodeWholeOne` in a name component — returns
+  five: `decodeWholeOne_eq`, `decodeWholeOneBytes_eq`, `decodeWholeOneBytes_spec`,
+  `decodeWholeOne_encodeWhole_of_huniq` and
+  `decodeWholeOneBytes_encodeWholeBytes_of_huniq`. Of these, the first three are the
+  carrier links; the last two are roundtrips that run through the entry point.
 
 `[S3]` means this package cannot demonstrate the caller-free two _by example_ — that
 is the rule working as intended, not a gap to be closed here.
@@ -1650,14 +1653,14 @@ elision is stated rather than assumed.
 <!-- BEGIN GENERATED gate-lines -->
 
 ```
-axiom gate: 378 public theorems covered (0 explicit exclusion(s))
-axiom gate: 447 public theorems partitioned, 378 gated and 69 allowlisted
+axiom gate: 379 public theorems covered (0 explicit exclusion(s))
+axiom gate: 448 public theorems partitioned, 379 gated and 69 allowlisted
 axiom gate: 143 public definitions covered, 118 mentioned and 25 allowlisted (mention proxy)
 axiom gate: definitions dropped by the name classifier — 54 removed + 143 kept = 197 candidates, all removals reason-recorded; by pattern (6 of 12 remove exactly one; 0 uncounted): casesOn 8, recOn 8,…
 axiom gate: 12 def-name patterns enumerated, each matching a recorded non-surface declaration; their per-pattern counts are asserted by the def-classifier arm above (54 of 197 candidates removed)
-axiom gate: header numbers verified (447 = 378 + 69; defs 143 = 118 + 25)
-axiom gate: constant kinds — thm 799 (gated + allowlisted), def 354 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 8/14/8/0 (machinery, not walked, split asserted); glob…
-axiom gate: stated footprints verified (799 theorem docstrings scanned, 167 mention a footprint spelling; 181 claim site(s) found = 168 checked + 13 skipped as 0 other-theorem + 0 no-owner + 13 `def`-…
+axiom gate: header numbers verified (448 = 379 + 69; defs 143 = 118 + 25)
+axiom gate: constant kinds — thm 800 (gated + allowlisted), def 354 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 8/14/8/0 (machinery, not walked, split asserted); glob…
+axiom gate: stated footprints verified (800 theorem docstrings scanned, 168 mention a footprint spelling; 182 claim site(s) found = 169 checked + 13 skipped as 0 other-theorem + 0 no-owner + 13 `def`-…
 axiom gate: propProjections covers every bare projection (9 listed)
 axiom gate: propProjections entries are all bare projections (9 listed of 12 bare projections in the namespaces; the rest are the `dec`-suffixed three, classified by suffix)
 axiom gate: footprint labels — 9 emitted by the classifier, all 9 declared, all 9 classified, and all 9 classes exercised in BOTH directions by a semantics-written probe (so a right-key/wrong-class re…

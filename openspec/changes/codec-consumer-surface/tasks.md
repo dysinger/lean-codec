@@ -103,7 +103,7 @@ are the corrected set. Do not implement the superseded statement.
       what `decodeFull_spec` hypothesis-checks, and the delta's own scenario already
       said "with the uniqueness hypothesis that buys it". Landed with
       `decodeRepeat_singleton_mem` (`([x], Suffix.empty n) ∈ decodeRepeat d h n s ↔
-    Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
+  Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       a `private` `relRepeat_at_empty_suffix` — the `s = r.prepend s₀` transport sits
       under a dependent index, so it needs a `subst`-friendly hypothesis, exactly the
       trap §2.1 recorded. All three `[propext, Quot.sound]`-only.
@@ -111,11 +111,22 @@ are the corrected set. Do not implement the superseded statement.
       vocabulary 157/158. Deletion probe run: removing
       `Codec.decodeWholeOne_encodeWhole_of_huniq` from `gatedNames` fails the build
       naming it (not-pinned, and in-NEITHER, and the header row).
-- [ ] 2.4 Add `decodeWholeOneBytes_spec` naming the `Bytes`↔`Array` link (`UX-16`) —
-      the 6-line composition `decodeWholeOneBytes_eq ∘ decodeWholeOne_eq` — then
-      **delete** the `README.md` paragraph that documents the gap rather than the
-      theorem. Verify: the paragraph is gone; `grep` finds no remaining claim of a
-      missing link.
+- [x] 2.4 Add `decodeWholeOneBytes_spec` naming the `Bytes`↔`Array` link (`UX-16`) —
+      the composition `decodeWholeOneBytes_eq ∘ decodeWholeOne_eq` read at the caller's
+      own index — then **delete** the `README.md` paragraph that documents the gap
+      rather than the theorem. Verify: the paragraph is gone; `grep` finds no remaining
+      claim of a missing link. **Landed**: `decodeWholeOneBytes_spec` states
+      `decodeWholeOneBytes d h s = some x ↔ decodeFull d h n s = some [x]`,
+      `[propext, Quot.sound]`-only. It is slightly shorter than the 6 lines estimated
+      because `decodeWholeBytes_spec` already supplies the readback half — two rewrites
+      once the `Array` goal is recognised as `decodeWholeBytes`'s own body.
+      The README paragraph is rewritten to say the link is now a theorem, and its
+      **walk count is corrected `two → five`**: the environment walk over `thmInfo`
+      names containing `decodeWholeOne` returns `decodeWholeOne_eq`,
+      `decodeWholeOneBytes_eq`, `decodeWholeOneBytes_spec`,
+      `decodeWholeOne_encodeWhole_of_huniq` and
+      `decodeWholeOneBytes_encodeWholeBytes_of_huniq` (measured, `scratch/s24-walk.lean`).
+      Gate `448 = 379 + 69`, defs `143`, thmInfo 800, footprint 169/168, vocab 158/159.
 - [ ] 2.5 Prove the reviewer's `UX-7` counterexample fails the new law: a `choice` whose
       `Iso` renders one of two arities violates `Rel_of_encodeWhole`. Verify: written as
       a probe in `scratch/`, it closes — the law has teeth, and it has them

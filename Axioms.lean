@@ -40,7 +40,7 @@ counted. That sentence was false. What is now true, and asserted by the
 
 | `ConstantInfo` constructor | in the universe? | count today |
 | --- | --- | --- |
-| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **799** counted, **447** in the universe |
+| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **800** counted, **448** in the universe |
 | `defnInfo` | **yes** — the mention proxy | 354 |
 | `opaqueInfo` | **NO, and that is a hole** — printed, so a non-zero count is loud | **0** |
 | `axiomInfo` | **NO, and that is a hole** — printed | **0** |
@@ -142,11 +142,11 @@ failure mode. **It is not soundness.**
 
 ## Current state
 
-**447** public theorems are covered, by a partition with no third route:
+**448** public theorems are covered, by a partition with no third route:
 
 | side | count | what it is |
 | --- | --- | --- |
-| gated (`gatedNames`) | **378** | footprint pinned by `#print axioms` |
+| gated (`gatedNames`) | **379** | footprint pinned by `#print axioms` |
 | allowlisted (`generatedAuxAllowlist`) | **69** | not a law; reason recorded in place |
 | un-gated and unlisted | **0** | a build failure, by construction |
 
@@ -157,12 +157,12 @@ Gated footprint distribution — **generated** from the same `collectAxioms` res
 
 | footprint | count |
 | --- | --- |
-| `[propext, Quot.sound]` | 242 |
+| `[propext, Quot.sound]` | 243 |
 | `[propext]` | 101 |
 | `[Quot.sound]` | 7 |
 | axiom-free | 28 |
 | anything else | 0 |
-| **total** | **378** |
+| **total** | **379** |
 
 `[propext, Classical.choice, Quot.sound]` rows: **0** — every gated law is
 inside the discipline.
@@ -1392,6 +1392,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.decodeWholeBytes_spec
   ,`Codec.decodeWholeOneBytes_encodeWholeBytes_of_huniq
   ,`Codec.decodeWholeOneBytes_eq
+  ,`Codec.decodeWholeOneBytes_spec
   ,`Codec.decodeWholeOne_encodeWhole_of_huniq
   ,`Codec.decodeWholeOne_eq
   ,`Codec.decodeWhole_eq
@@ -1996,12 +1997,12 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 447
+  let expectedPub := 448
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
-  let expectedGated := 378
+  let expectedGated := 379
   let expectedAllow := 69
   let expectedDefs := 143
   let expectedMentioned := 118
@@ -2172,7 +2173,7 @@ run_cmd do
   -- who had already stopped reading the log. So the census asserts, and the header's
   -- cells are bound to these same constants *by the reader arm* (below), which is what
   -- makes the two halves of the defect impossible to fix separately (NB-N4).
-  let expectedThm := 799
+  let expectedThm := 800
   let expectedDef := 354
   let expectedInduct := 8
   let expectedCtor := 14
@@ -2363,7 +2364,7 @@ There are three numbers, not one, and they move for **different** reasons:
 
 Update all three **together with the log line**, and read the log for the current values
 rather than trusting these constants. -/
-def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (168, 167, 0, 0, 13)
+def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (169, 168, 0, 0, 13)
 
 /-- **The footprint vocabulary: ONE list, in matching order, read by everything.**
 
@@ -2621,7 +2622,7 @@ when they disagree, so a spelling removed from the vocabulary fails as a **blind
 count rather than as a mystery. Deleting one is the mutation test: remove
 `` "`[propext]" `` from `footprintClaimPhrases` and the arm fails naming the docstrings
 that spelling was reading. -/
-def expectedVocabularyCounts : Nat × Nat × Nat := (157, 0, 158)
+def expectedVocabularyCounts : Nat × Nat × Nat := (158, 0, 159)
 
 /-- The allowlisted theorems' footprint decomposition, **asserted term by term**.
 
@@ -3920,6 +3921,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.decodeWholeOneBytes_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.decodeWholeOneBytes_eq
+/-- info: 'Codec.decodeWholeOneBytes_spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.decodeWholeOneBytes_spec
 /-- info: 'Codec.decodeWholeOne_encodeWhole_of_huniq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.decodeWholeOne_encodeWhole_of_huniq
