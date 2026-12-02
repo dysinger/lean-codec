@@ -210,24 +210,72 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
 
 ## 4. `basen`: the numeral reader a grammar needs
 
-- [ ] 4.1 Decide the home for the new reader (design's Open Question):
+- [x] 4.1 Decide the home for the new reader (design's Open Question):
       `RadixCodec.lean` or a new `BaseN/Numeral/Reader.lean`. Record the decision and
       the line count that justified it.
-- [ ] 4.2 Add `readNumeralDigits b hi ds` — 1..`hi` digits, alphabet-only, no
+      **Decided: `BaseN/RadixCodec.lean`**, beside `numeralText`. The file is **2401**
+      lines at the change's start (measured: `wc -l`), so the seam was real and worth
+      asking about; the answer is that the reader is made of that file's own vocabulary
+      (`digitVal`, `toNat`, the two canonicality predicates and their laws), so a new
+      module would split `numeralText` from the reader that subsumes it, and duplicate
+      its imports. The added surface is **~95** lines — an order of magnitude below the
+      file it would have split. Recorded in the module's own section header _and_ in
+      `../lean-basen/README.md`'s Numerals section, because the decision is the kind of
+      thing the next reader will want at the declaration rather than in a change log.
+- [x] 4.2 Add `readNumeralDigits b hi ds` — 1..`hi` digits, alphabet-only, no
       canonicality rule — with the `some`-form contract. Verify: `readNumeralDigits 16 4
-"0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
-- [ ] 4.3 Add `readNumeralNat b hi n ds` with an inclusive value bound, returning
+    "0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
+      **Landed, all three witnesses measured** (`#eval`, not recalled), plus the empties:
+      `… 10 3 "" = none` (a numeral needs a digit) and `… 10 0 "1" = none` (over the count
+      bound). The contract `readNumeralDigits_spec` is the `some`-form and needs no
+      alphabet predicate of its own: **`toNat` already rejects an off-alphabet byte**, so
+      `"12x4"` is `none` through the fold (measured).
+- [x] 4.3 Add `readNumeralNat b hi n ds` with an inclusive value bound, returning
       `Option (Fin (n+1))`. Verify: `"255"` yields `some`, `"256"` rejects on the bound,
       `"010"` rejects on canonicality.
+      **Landed; the third witness was WRONG in this task and is corrected by
+      measurement.** `"010"` does **not** reject: `readNumeralNat 10 3 255 "010" = some
+    10`. Canonicality is `numeralText`'s rule, not this reader's — and the task's own
+      D3 says so ("no canonicality rule"), so the task contradicted itself and the code
+      follows D3. `"255"` is `some 255` and `"256"` is `none` (bound), both measured.
+      The contract `readNumeralNat_spec` puts the bound **in the statement** (`v ≤ n`
+      on the right, `Nat.lt_succ_of_le` on the left) rather than in a comment.
 - [ ] 4.4 Restate `numeralText` as `readNumeralDigits` filtered by `isReduced` (or the
       renamed predicate, §5), keeping its laws. Verify: all existing `numeralText` laws
       still hold under the restatement; the `some`-form contract is unchanged.
-- [ ] 4.5 Document at `numeralText` that its canonicality is a **decimal** convention and
+      **NOT LANDED — deferred to §5, and the reason is §5's own ordering.** §5.2 renames
+      `isCanonical → isReduced` and `numeralText → readNumeral` with aliases; restating
+      the body first would mean restating it twice, and the rename is the change that
+      decides what the filter is _called_. `numeralText` is therefore unchanged in this
+      section and its four laws (`numeralText_spec`, `…_rejects_leading_zero`,
+      `…_accepts_canonical`, `…_rejects_leading_blank`) all still pass untouched, which
+      is the state the task's _verify_ clause asks for. **Recorded rather than absorbed
+      silently**: the restatement is a real task and it is tracked, not dropped.
+- [x] 4.5 Document at `numeralText` that its canonicality is a **decimal** convention and
       not a property of numerals, naming `readNumeralDigits` as the wire reader. Verify:
-      the docstring says so, and the spec scenario "The canonical reader's scope is stated
-      at its declaration" is satisfied.
-- [ ] 4.6 Pin 4.2–4.4 and re-derive the constants. Verify: green, with the gate's
+      the docstring says so, and the spec scenario "The canonical reader's scope is
+      stated at its declaration" is satisfied.
+      **Landed** at the declaration and at `../lean-basen/README.md`'s Numerals section,
+      with the measured pair `readNumeralDigits 16 4 "0007" = some 7` against
+      `numeralText 16 "0007" = none`.
+- [x] 4.6 Pin 4.2–4.4 and re-derive the constants. Verify: green, with the gate's
       block count and def count both moving and both asserted (`docs-truth-closure` §3).
+      **Landed.** `basen` gate: **`763 = 709 + 54`** (was `761 = 707 + 54`), defs
+      **`187 = 169 + 18`** (was `185 = 167 + 18` — the two readers are new public
+      `def`s, both mentioned by their contracts), pins **712 = 709 BaseN + 3 Codec**,
+      `#print axioms` blocks **716** against 709 `gatedNames` (extras still 3 `Codec.*` + 4 `eq_def`), footprint distribution `568 + 92 + 49 = 709` (the two contracts are
+      `[propext]`-only — **measured, and the stated-footprint arm corrected a first draft
+      that guessed the pair**), 49 claim sites. All constants and the prose figures
+      re-derived and asserted; `lake build` green at 58 jobs.
+
+### The two footprint guesses this section made, and what caught them
+
+Both `readNumeralDigits_spec` and `readNumeralNat_spec` were first documented as
+`[propext, Quot.sound]`-only from the _shape_ of the goal. Both measure `[propext]`, and
+the gate's stated-footprint arm named each one. That is instance two of the same defect
+in one change (§3.1's `ofPartial_roundtrip` was the first). Writing a footprint from
+inspection is exactly what `AGENTS.md` forbids, and it keeps being tempting because the
+right-looking pair is right _most_ of the time.
 
 ## 5. `basen`: the leaf-law theorems, and the names
 
