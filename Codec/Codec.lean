@@ -1229,6 +1229,46 @@ theorem relRepeat_cons {α : Type} (R : α → {m : Nat} → Bytes m → Prop) (
         s = splice hm s₁ s₂ ∧ R x s₁ ∧ relRepeat R xs (n - m) s₂ :=
   Iff.rfl
 
+/-- A `splice` at the full length, with a zero-length tail, is its prefix: nothing is
+left over, so there is nothing to reassemble. This is `relRepeat_singleton`'s
+consumed case. `[propext, Quot.sound]`-only. -/
+theorem splice_full {n : Nat} (s₁ : Bytes n) (s₂ : Bytes (n - n)) :
+    splice (Nat.le_refl n) s₁ s₂ = s₁ := by
+  unfold splice
+  apply Bytes.ext
+  intro i
+  rw [cast_bytes_val']
+  unfold concat
+  rw [dite_eq_left (by simp)]
+  congr 1
+  omega
+
+/-- **`relRepeat` of a singleton is the step relation at the whole string.** A
+one-element list has no `cons`-tail left to place, so the split `relRepeat_cons`
+offers is forced to the full length and the tail is empty.
+
+This is the rung that makes a **length-one** full-consumption result unique without the
+general `huniq` hypothesis: with only one list shape in play, `Unambiguous`-strength
+agreement suffices where `huniq` (which must also rule out *other* lengths) is not
+available. It is what the wired-surface roundtrip needs in `Codec/Packed.lean`, and
+`[propext, Quot.sound]`-only. -/
+theorem relRepeat_singleton {α : Type} (R : α → {m : Nat} → Bytes m → Prop)
+    (x : α) {n : Nat} (s : Bytes n) :
+    relRepeat R [x] n s ↔ R x s := by
+  constructor
+  · rintro ⟨m, hm, s₁, s₂, hspl, hR, hrest⟩
+    rw [relRepeat_nil] at hrest
+    have hmn : m = n := by omega
+    subst hmn
+    have hs₁ : s = s₁ := by rw [hspl, splice_full]
+    subst hs₁
+    exact hR
+  · intro hR
+    refine ⟨n, Nat.le_refl n, s, (Nat.sub_self n) ▸ emptyBytes, ?_, hR, ?_⟩
+    · exact (splice_full s _).symm
+    · rw [relRepeat_nil]
+      exact Nat.sub_self n
+
 /-- **Least-fixpoint induction** for `relRepeat`: any predicate `P` closed under
 the `nil`/`cons` rules holds for every `(xs, s)` related by `relRepeat R`. This is
 what makes `relRepeat R` the *least* relation closed under those rules (the title

@@ -40,7 +40,7 @@ counted. That sentence was false. What is now true, and asserted by the
 
 | `ConstantInfo` constructor | in the universe? | count today |
 | --- | --- | --- |
-| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **800** counted, **451** in the universe |
+| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **804** counted, **453** in the universe |
 | `defnInfo` | **yes** — the mention proxy | 353 |
 | `opaqueInfo` | **NO, and that is a hole** — printed, so a non-zero count is loud | **0** |
 | `axiomInfo` | **NO, and that is a hole** — printed | **0** |
@@ -142,11 +142,11 @@ failure mode. **It is not soundness.**
 
 ## Current state
 
-**451** public theorems are covered, by a partition with no third route:
+**453** public theorems are covered, by a partition with no third route:
 
 | side | count | what it is |
 | --- | --- | --- |
-| gated (`gatedNames`) | **369** | footprint pinned by `#print axioms` |
+| gated (`gatedNames`) | **371** | footprint pinned by `#print axioms` |
 | allowlisted (`generatedAuxAllowlist`) | **82** | not a law; reason recorded in place |
 | un-gated and unlisted | **0** | a build failure, by construction |
 
@@ -157,12 +157,12 @@ Gated footprint distribution — **generated** from the same `collectAxioms` res
 
 | footprint | count |
 | --- | --- |
-| `[propext, Quot.sound]` | 234 |
+| `[propext, Quot.sound]` | 236 |
 | `[propext]` | 100 |
 | `[Quot.sound]` | 7 |
 | axiom-free | 28 |
 | anything else | 0 |
-| **total** | **369** |
+| **total** | **371** |
 
 `[propext, Classical.choice, Quot.sound]` rows: **0** — every gated law is
 inside the discipline.
@@ -1524,6 +1524,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.relRepeat_length_of_const
   ,`Codec.relRepeat_nil
   ,`Codec.relRepeat_prefix_inj
+  ,`Codec.relRepeat_singleton
   ,`Codec.relRepeat_suffix_inj
   ,`Codec.relRepeat_unbounded_of_empty
   ,`Codec.relRepeat_unique_same_length
@@ -1550,6 +1551,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.splice_add
   ,`Codec.splice_apply
   ,`Codec.splice_cast_commute
+  ,`Codec.splice_full
   ,`Codec.splice_prefix_agree
   ,`Codec.splice_prefix_read
   ,`Codec.splice_splice_assoc
@@ -1986,12 +1988,12 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 451
+  let expectedPub := 453
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
-  let expectedGated := 369
+  let expectedGated := 371
   let expectedAllow := 82
   let expectedDefs := 143
   let expectedMentioned := 118
@@ -2162,7 +2164,7 @@ run_cmd do
   -- who had already stopped reading the log. So the census asserts, and the header's
   -- cells are bound to these same constants *by the reader arm* (below), which is what
   -- makes the two halves of the defect impossible to fix separately (NB-N4).
-  let expectedThm := 800
+  let expectedThm := 804
   let expectedDef := 353
   let expectedInduct := 8
   let expectedCtor := 14
@@ -2353,7 +2355,7 @@ There are three numbers, not one, and they move for **different** reasons:
 
 Update all three **together with the log line**, and read the log for the current values
 rather than trusting these constants. -/
-def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (162, 158, 0, 0, 13)
+def expectedFootprintCounts : Nat × Nat × Nat × Nat × Nat := (164, 160, 0, 0, 13)
 
 /-- **The footprint vocabulary: ONE list, in matching order, read by everything.**
 
@@ -2611,7 +2613,7 @@ when they disagree, so a spelling removed from the vocabulary fails as a **blind
 count rather than as a mystery. Deleting one is the mutation test: remove
 `` "`[propext]" `` from `footprintClaimPhrases` and the arm fails naming the docstrings
 that spelling was reading. -/
-def expectedVocabularyCounts : Nat × Nat × Nat := (148, 0, 149)
+def expectedVocabularyCounts : Nat × Nat × Nat := (150, 0, 151)
 
 /-- The allowlisted theorems' footprint decomposition, **asserted term by term**.
 
@@ -4309,6 +4311,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.relRepeat_prefix_inj' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.relRepeat_prefix_inj
+/-- info: 'Codec.relRepeat_singleton' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.relRepeat_singleton
 /-- info: 'Codec.relRepeat_suffix_inj' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.relRepeat_suffix_inj
@@ -4387,6 +4392,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.splice_cast_commute' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.splice_cast_commute
+/-- info: 'Codec.splice_full' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.splice_full
 /-- info: 'Codec.splice_prefix_agree' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.splice_prefix_agree
