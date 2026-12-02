@@ -1650,14 +1650,14 @@ elision is stated rather than assumed.
 <!-- BEGIN GENERATED gate-lines -->
 
 ```
-axiom gate: 369 public theorems covered (0 explicit exclusion(s))
-axiom gate: 451 public theorems partitioned, 369 gated and 82 allowlisted
+axiom gate: 375 public theorems covered (0 explicit exclusion(s))
+axiom gate: 457 public theorems partitioned, 375 gated and 82 allowlisted
 axiom gate: 143 public definitions covered, 118 mentioned and 25 allowlisted (mention proxy)
 axiom gate: definitions dropped by the name classifier — 54 removed + 143 kept = 197 candidates, all removals reason-recorded; by pattern (6 of 12 remove exactly one; 0 uncounted): casesOn 8, recOn 8,…
 axiom gate: 12 def-name patterns enumerated, each matching a recorded non-surface declaration; their per-pattern counts are asserted by the def-classifier arm above (54 of 197 candidates removed)
-axiom gate: header numbers verified (451 = 369 + 82; defs 143 = 118 + 25)
-axiom gate: constant kinds — thm 800 (gated + allowlisted), def 353 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 8/14/8/0 (machinery, not walked, split asserted); glob…
-axiom gate: stated footprints verified (800 theorem docstrings scanned, 158 mention a footprint spelling; 175 claim site(s) found = 162 checked + 13 skipped as 0 other-theorem + 0 no-owner + 13 `def`-…
+axiom gate: header numbers verified (457 = 375 + 82; defs 143 = 118 + 25)
+axiom gate: constant kinds — thm 809 (gated + allowlisted), def 353 (mention proxy), opaque 0 / axiom 0 (no arm, must be 0), induct/ctor/rec/quot 8/14/8/0 (machinery, not walked, split asserted); glob…
+axiom gate: stated footprints verified (809 theorem docstrings scanned, 164 mention a footprint spelling; 179 claim site(s) found = 166 checked + 13 skipped as 0 other-theorem + 0 no-owner + 13 `def`-…
 axiom gate: propProjections covers every bare projection (9 listed)
 axiom gate: propProjections entries are all bare projections (9 listed of 12 bare projections in the namespaces; the rest are the `dec`-suffixed three, classified by suffix)
 axiom gate: footprint labels — 9 emitted by the classifier, all 9 declared, all 9 classified, and all 9 classes exercised in BOTH directions by a semantics-written probe (so a right-key/wrong-class re…
