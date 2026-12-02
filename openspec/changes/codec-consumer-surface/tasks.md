@@ -189,9 +189,17 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       as what it was. `Iso.lean`'s own note beside `ofTotal` (which said "the `Iso`
       structure remains the tool" for a partial leaf) is rewritten to point at
       `ofPartial` — it described the state before this change.
-- [ ] 3.3 Rewrite `Codec.lean`'s module docstring: name **one** entry point
+- [x] 3.3 Rewrite `Codec.lean`'s module docstring: name **one** entry point
       (`decodeWholeOneBytes`/`encodeWhole`) with a three-line example, before the module
       list. Verify: `import Codec` shows a startable path; the module list follows it.
+      **Landed** as a "Start here" section before "Modules": the pair to run
+      (`encodeWhole` then `decodeWholeOne`/`decodeWhole`), the two laws that hold of it
+      (`Rel_of_encodeWhole` unconditionally, `decodeWholeOne_encodeWhole_of_huniq` as
+      the committing view with its cost named), and a two-line `#eval` block whose
+      outputs were run, not recalled (`some #[65]`, `some 65`). It also states the two
+      traps a first reader hits: `ConsumesByte` is donated by every combinator except
+      `optional`/`manyUpTo` (which have `¬` theorems), and the `decodeFullArray`/
+      `decodeOne` pair are not the entry point. `Codec.Packed` joins the module list.
 - [ ] 3.4 Pin 3.1 and re-derive the constants. Verify: green.
       **Landed with 3.1**, since a public theorem cannot land unpinned. Gate
       **`451 = 382 + 69`**, defs **`144 = 119 + 25`** (the def count moves: `ofPartial`
