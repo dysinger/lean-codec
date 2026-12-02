@@ -147,8 +147,17 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       codecs that break the singleton view still satisfy it — which is exactly why
       `design.md` D2 chose the membership shape over the `huniq`-gated one as the
       paper's law.
-- [ ] 2.6 Pin 2.1–2.4 and re-derive the constants. Verify: green; delete one
+- [x] 2.6 Pin 2.1–2.4 and re-derive the constants. Verify: green; delete one
       `gatedNames` entry and confirm the build fails naming it.
+      **Done, per-commit** (§2.1 and §2.2 each pinned their own laws; §2.3 and §2.4 did
+      the same). Final §2 state: gate **`448 = 379 + 69`**, defs **`143 = 118 + 25`**,
+      `thmInfo` 800, footprint **169 checked / 168 mentioning** (179 found, 13 skipped),
+      vocabulary **158 recognised / 0 blind / 159 literal**. Distribution and README's
+      quoted gate block regenerated each time.
+      Mutation test run at the end of §2: deleting `Codec.relRepeat_singleton` from
+      `gatedNames` fails the build naming it three ways (not-pinned, in-NEITHER, and
+      the header's gated row), so the pin is load-bearing.
+      `openspec validate --all`: **17 passed, 0 failed**.
 
 ## 3. `codec`: two constructors and a docstring
 
