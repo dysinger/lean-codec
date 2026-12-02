@@ -2,22 +2,68 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: five remediation changes open — **§1 of `codec-consumer-surface` is DONE; start §2**
+> ## START HERE: six remediation changes open — **§1 and §2.1–2.2 of `codec-consumer-surface` are DONE; start §2.3**
 >
 > **Run `openspec list --json` first; it is the authority. This block is the pointer.**
 >
-> ### State at 2026-11-29 (end of session — `codec-consumer-surface` §1 LANDED unarchived)
+> ### State at 2026-12-01 (end of session — `codec-consumer-surface` §1 + §2.1/2.2 LANDED unarchived)
 >
-> |                         |                                                                                                      |
-> | ----------------------- | ---------------------------------------------------------------------------------------------------- |
-> | **open changes**        | **six** — the five below plus `codec-manyupto-consumesbyte`; `openspec list --json` is authoritative |
-> | **landed this session** | `codec-consumer-surface` **§1 only** (tasks 1.1–1.4 + the gate fix); the change is **unarchived**    |
-> | **validate**            | `openspec validate --all` **17 passed, 0 failed**                                                    |
-> | **next action**         | **`/opsx-apply codec-consumer-surface`**, starting at **task 2.1**                                   |
-> | **the gate**            | `codec` **`451 = 369 + 82`**, defs `143 = 118 + 25`; `basen` **`764 = 704 + 60`**, defs `185`        |
-> | **the plan**            | `openspec/reviews/BATCH.md`; **and `codec-manyupto-consumesbyte/tasks.md` §4 for archive order**     |
+> |                         |                                                                                                                         |
+> | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+> | **open changes**        | **six** — `openspec list --json` is authoritative                                                                       |
+> | **landed this session** | `codec-consumer-surface` **§2.1 and §2.2** — plus a **correction to §2's own spec delta, D2 and tasks** (§2.3–2.6 open) |
+> | **validate**            | `openspec validate --all` **17 passed, 0 failed**                                                                       |
+> | **next action**         | **`/opsx-apply codec-consumer-surface`**, starting at **task 2.3**                                                      |
+> | **the gate**            | `codec` **`457 = 375 + 82`**, defs `143 = 118 + 25`; `basen` **`764 = 704 + 60`**, defs `185`                           |
+> | **the plan**            | `openspec/reviews/BATCH.md`; **and `codec-manyupto-consumesbyte/tasks.md` §4 for archive order**                        |
+>
+> ### `UX-7` was mis-specified in three documents, and the fix is a STRONGER law
+>
+> **This is the thing to read before touching §2.3–2.6.** `design.md` D2 as first
+> written asked for `decodeWholeOne_encodeWhole` **unconditionally**. That statement is
+> **false**, and it is not a missing tactic: `decodeWholeOne_eq` reduces it to
+> `decodeFull … = some [x]`, and pinning `decodeFull`'s returned list to a _given_
+> full-consumption result is `decodeFull_spec`'s second direction, which
+> hypothesis-checks `huniq`. The task's claim that it was "the composition of the three
+> existing theorems" was wrong.
+>
+> **`PAPER.md:477` decides which way to fix it, and the answer is not "add the
+> hypothesis".** The paper's `parse` is `[x | (x, "") ← p s]` — the **list of all
+> full-consumption results** — and `decodeFullArrayRoot`'s own docstring says **"It
+> searches, it does not commit"**. So `huniq` is not a property of the paper's semantics;
+> it is the toll for reading a list as a list of length ≤ 1. The corrected law is the
+> membership statement, and it is **hypothesis-free**:
+>
+> ```lean
+> theorem Rel_of_encodeWhole (he : encodeWhole d x = some a) : Rel d x (arrayToBytes a)
+> ```
+>
+> **Lesson, and it is the `UX-5b` shape again:** when a plan hands you a law you cannot
+> prove, the first question is not "what hypothesis repairs it" but **"is the law the one
+> the specification actually states"**. Here it was not, and the plan's law was the weaker
+> of the two. Do not re-derive this: `design.md` D2 carries the measurement.
 >
 > ### What landed this session, so it is not re-derived
+>
+> - **§2.1 `relRepeat_singleton`** (`Codec/Codec.lean`, with `splice_full` as its
+>   helper): `relRepeat R [x] n s ↔ R x s`. Both `[propext, Quot.sound]`-only. Trap:
+>   **`n - n` is not definitional to `0`** in this toolchain, so the empty tail is
+>   transported by `(Nat.sub_self n) ▸ emptyBytes`, not `rfl`.
+> - **§2.2 `Rel_of_encodeWhole`** (`Codec/Packed.lean`) — **four** declarations, because the
+>   `Array`↔`Bytes` bridge it needs did not exist: the law plus `size_eq_of_toList`
+>   (`[propext]`), `arrayToBytes_eq_of_toList` and `arrayToBytes_cast_eq`. Two facts the
+>   next reader needs: the pointwise read **must** go through `getElem?` +
+>   `Option.some.inj` (the `getElem` dependent index defeats the naive rewrite, and that,
+>   not the tactics, is where the time went); and `Codec/Packed.lean` **now imports
+>   `Codec.Sound`** (it needs `encode_rel`; `Sound` never mentions anything from `Packed`,
+>   measured, so no cycle).
+> - **Use `cases`, not `match`, on an `Option` where the gate's census is watching.**
+>   `match` on `encode d x` emitted a `brecOn.go` compiler worker and moved `defnInfo`
+>   `353 → 354`; `cases` does not. Measured by reverting the file and re-running the
+>   census — the same discovery `docs-truth-closure` made about `"go"`, arriving from the
+>   other direction (this time we _avoided_ the worker rather than allowlisting it).
+>
+> ### §1 (landed 2026-11-29), so it is not re-derived
 >
 > **`codec-consumer-surface` §1 (tasks 1.1–1.5) is implemented, committed, and green; the
 > change is deliberately NOT archived** because §2–§7 are still open. Read `tasks.md`
@@ -903,18 +949,19 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 **Do not record status here — compute it.** The ledger is the source of truth:
 
-| Question                       | Authoritative file                                                                     |
-| ------------------------------ | -------------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **five open, start `codec-consumer-surface`** |
-| Open changes + task counts     | `nix develop --command openspec list --json`                                           |
-| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                        |
-| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`)       |
-| Lessons (not direction)        | `openspec/lean-notes.md`                                                               |
+| Question                       | Authoritative file                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| **What is the task right now** | whatever `openspec list --json` reports; **six open, `codec-consumer-surface` §2.3 next** |
+| Open changes + task counts     | `nix develop --command openspec list --json`                                              |
+| Are the spec deltas sound      | `nix develop --command openspec validate --all`                                           |
+| Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`)          |
+| Lessons (not direction)        | `openspec/lean-notes.md`                                                                  |
 
-**Five changes are open as of 2026-11-29, at 0 of 117 tasks** — `openspec validate --all`
-is **16 passed, 0 failed**. They are the remaining remediation batch for the 2026-11-27
+**Six changes are open as of 2026-12-01** — read `openspec list --json` for the task
+counts, which move every session and are not restated here. `openspec validate --all` is
+**17 passed, 0 failed**. They are the remaining remediation batch for the 2026-11-27
 audit, and the top of this file carries the landing order and the exact next task
-(`codec-consumer-surface` 1.1). `openspec/reviews/BATCH.md` has the plan;
+(`codec-consumer-surface` 2.3). `openspec/reviews/BATCH.md` has the plan;
 `openspec/reviews/VERIFICATION.md` has what was measured and what was refuted.
 
 **The batch's first change landed: `docs-truth-closure` archived 2026-11-29** (17/17) as
