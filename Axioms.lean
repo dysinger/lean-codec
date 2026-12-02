@@ -40,8 +40,8 @@ counted. That sentence was false. What is now true, and asserted by the
 
 | `ConstantInfo` constructor | in the universe? | count today |
 | --- | --- | --- |
-| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **809** counted, **457** in the universe |
-| `defnInfo` | **yes** — the mention proxy | 353 |
+| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **796** counted, **444** in the universe |
+| `defnInfo` | **yes** — the mention proxy | 354 |
 | `opaqueInfo` | **NO, and that is a hole** — printed, so a non-zero count is loud | **0** |
 | `axiomInfo` | **NO, and that is a hole** — printed | **0** |
 | `inductInfo` / `ctorInfo` / `recInfo` / `quotInfo` | no — types and compiler machinery, no body to check | 8 / 14 / 8 / 0 |
@@ -142,12 +142,12 @@ failure mode. **It is not soundness.**
 
 ## Current state
 
-**457** public theorems are covered, by a partition with no third route:
+**444** public theorems are covered, by a partition with no third route:
 
 | side | count | what it is |
 | --- | --- | --- |
 | gated (`gatedNames`) | **375** | footprint pinned by `#print axioms` |
-| allowlisted (`generatedAuxAllowlist`) | **82** | not a law; reason recorded in place |
+| allowlisted (`generatedAuxAllowlist`) | **69** | not a law; reason recorded in place |
 | un-gated and unlisted | **0** | a build failure, by construction |
 
 Gated footprint distribution — **generated** from the same `collectAxioms` results the
@@ -1200,30 +1200,31 @@ def generatedAuxAllowlist : Array Name := #[
 -- regenerated automatically whenever the body changes. **Classified by name**, not
 -- sampled: the last component `eq_def` is Lean's own spelling, and a name so spelled
 -- cannot be an authored law about a codec.
-  `Codec.Rel.eq_def,
-  `Codec.choice.eq_def,
+--
+-- **Lean 4.36.0 made thirteen of these non-public** (`Codec.Rel`, `Codec.choice`,
+-- `Codec.decode`, `Codec.decodeFast`, `Codec.decodeFullStepPacked`, `Codec.encode`,
+-- `Codec.encodeArray`, `Codec.encodeArrayFold`, `Codec.encodeRepeat`,
+-- `Codec.encodeWholeRepeatAcc`, `Codec.fastEncodeRepeatAcc`, `Codec.relRepeat`,
+-- `Iso.foldRec`), so they are no longer in the environment *at all* and the two arms
+-- that police this list (`allowlist entries the classifier does not drop` and
+-- `allowlist entries that resolve to nothing`) named every one of them. They are
+-- **deleted here, not reclassified**: the mechanism is unchanged — `eq_def` is still
+-- emitted and still classified by this list — and the entries were only ever a record
+-- of what the compiler produces. The remaining entries below are the ones 4.36 still
+-- emits publicly, and our own proofs still cite several of them by name
+-- (`decodeFullArraySearch.eq_def`, `decodeFullStep.eq_def`, `relSepBy.eq_def` in
+-- `Codec/`), which is what fixes them as public rather than private.
   `Codec.count.eq_def,
-  `Codec.decode.eq_def,
   `Codec.decodeArray.eq_def,
-  `Codec.decodeFast.eq_def,
   `Codec.decodeFullArrayFast.eq_def,
   `Codec.decodeFullArraySearch.eq_def,
   `Codec.decodeFullFast.eq_def,
   `Codec.decodeFullFastSearch.eq_def,
   `Codec.decodeFullStep.eq_def,
-  `Codec.decodeFullStepPacked.eq_def,
   `Codec.decodeOne.eq_def,
-  `Codec.encode.eq_def,
-  `Codec.encodeArray.eq_def,
-  `Codec.encodeArrayFold.eq_def,
-  `Codec.encodeRepeat.eq_def,
-  `Codec.encodeWholeRepeatAcc.eq_def,
-  `Codec.fastEncodeRepeatAcc.eq_def,
   `Codec.findFrom.eq_def,
   `Codec.pushBytesFrom.eq_def,
-  `Codec.relRepeat.eq_def,
   `Codec.relSepBy.eq_def,
-  `Iso.foldRec.eq_def,
 ]
 
 -- BEGIN GENERATED gatedNames
@@ -1992,13 +1993,13 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 457
+  let expectedPub := 444
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
   let expectedGated := 375
-  let expectedAllow := 82
+  let expectedAllow := 69
   let expectedDefs := 143
   let expectedMentioned := 118
   let expectedDefAllow := 25
@@ -2168,8 +2169,8 @@ run_cmd do
   -- who had already stopped reading the log. So the census asserts, and the header's
   -- cells are bound to these same constants *by the reader arm* (below), which is what
   -- makes the two halves of the defect impossible to fix separately (NB-N4).
-  let expectedThm := 809
-  let expectedDef := 353
+  let expectedThm := 796
+  let expectedDef := 354
   let expectedInduct := 8
   let expectedCtor := 14
   let expectedRec := 8
@@ -2627,7 +2628,7 @@ the sum and `Classical.choice = 0`. A footprinted law moving between the categor
 dependency that `choice` catches — could rotate through `both`/`other` with a green build,
 and the `43 of 82` quoted in the arm's docstring would rot. Read the log line for the
 current values; these mirror it. -/
-def expectedAllowlistFootprints : Nat × Nat × Nat := (39, 24, 19)
+def expectedAllowlistFootprints : Nat × Nat × Nat := (34, 20, 15)
 
 /-! **The stated-footprint check**, run on every `lake build` — `codec-audit-round-six`
 §1.1, R7-01/R7-02.

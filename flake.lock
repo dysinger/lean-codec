@@ -18,13 +18,40 @@
         "type": "github"
       }
     },
+    "lean4": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-old": [
+          "nixpkgs"
+        ],
+        "nixpkgs-older": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794796122,
+        "narHash": "sha256-9SOI50OuqCknfsJGGpIyzaDRDGADqsJza+5iWbeFmzc=",
+        "owner": "leanprover",
+        "repo": "lean4",
+        "rev": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "leanprover",
+        "ref": "v4.36.0",
+        "repo": "lean4",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1793726008,
-        "narHash": "sha256-jQp1wKvbwWdLBASTXkSi/VYmDJ5AbBi1WvcMt9HWJC8=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "1d060086d60cb76a40cf37109f979d88a5bd6396",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "type": "github"
       },
       "original": {
@@ -53,6 +80,7 @@
     "root": {
       "inputs": {
         "flake-utils": "flake-utils",
+        "lean4": "lean4",
         "nixpkgs": "nixpkgs",
         "treefmt-nix": "treefmt-nix"
       }
