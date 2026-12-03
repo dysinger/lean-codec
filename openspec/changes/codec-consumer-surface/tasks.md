@@ -398,7 +398,7 @@ Quot.sound]`-only.
       already calls sound). Verify: a consumer writes the case-insensitive hex-digit
       `Iso` with it in `scratch/` and its `law` closes; `[propext, Quot.sound]`-only.
       **Landed** (`4dd478c`). `Iso.fieldNormal (i : Iso α (Bytes k)) (hfix) :
-    Iso α (Normal (Bytes k) norm)`, where **`hfix` is the encoder's normal-form
+  Iso α (Normal (Bytes k) norm)`, where **`hfix` is the encoder's normal-form
       obligation**, not a `Normalizer`. That is measured, not chosen: `idem` gives
       `norm (norm s) = norm s`, which does **not** make `apply` land on a fixed point, so
       the `apply` half of the law is unprovable from it — the `Normalizer`-only form
@@ -454,14 +454,35 @@ Quot.sound]`-only.
       **Done at the end of §6.** `codec` `lake build` green (27 jobs), `basen` green (58
       jobs) against the bumped `codec`; `openspec validate --all` **17 passed, 0 failed**;
       `nix build .#checks.aarch64-darwin.formatting` **green**. Full `nix build
-    .#checks…lean` (the sandboxed build) is **not run** this session — it is a long
+  .#checks…lean` (the sandboxed build) is **not run** this session — it is a long
       detached build and the dev-loop `lake build` covers the same gate lines.
 - [ ] 7.2 Re-write the `lean-ip` probes from `openspec/reviews/api-consumer-fit.md`'s
       appendix against the new surface and **count the glue again**. Verify: the glue is
       near zero, and the number is recorded here. If it is not, the change is not done.
+      **Scope measured at the start of the next session, so it is not re-derived: "the
+      `lean-ip` probes" means the probes the review wrote, and they live in this
+      ecosystem's `scratch/` — `../lean-basen/scratch/probe08-octet.lean` (the 71-line
+      proved octet, ~46 lines glue), `probe31-dotted.lean`, `probe37-e2e.lean`, and
+      `codec`'s `scratch/probe18-choice.lean`. There is **no `lean-ip` repository to
+      touch**: the consumer library is still an owner decision this change does not make
+      (`AGENTS.md`, "After this batch"). So 7.2–7.3 are **scratch probes in these two
+      repos**, and the deliverable is (a) the rewritten probes, (b) the glue count
+      recorded at this task.
 - [ ] 7.3 Include the `hexdig`-in-a-mixed-grammar probe (the one UX-9 came from) among the
       rewritten probes. Verify: it is written with `Iso.fieldNormal` and no hand-rolled
       `upperHex`.
+      **This is where the full consumer probe deferred from 6.3 goes.** 6.3 landed
+      `Iso.fieldNormal` and verified it with a minimal composition probe
+      (`codec/scratch/s63-fieldNormal.lean`: `upperField` over `upperBytes` via
+      `Iso.subset`, measuring that `'a'` and `'A'` reach the same normal form). The
+      **hex-digit** consumer — a `Bytes 1` field whose strict `Iso` parses `[0-9A-F]` into
+      `Fin 16` — is this task's artifact, because it _is_ `hexdig`-in-a-mixed-grammar. Two
+      facts measured while attempting it in 6.3, so they are budgeted rather than
+      rediscovered: - an inline `by omega` in a dependent `Fin` proof position **leaks
+      `Classical.choice`**; every `Fin` bound must be its own named lemma
+      (`dec_bound`/`hex_bound`-shaped), and the same applies to `UInt8.ext` proofs
+      through `Bytes 1`; - a green `#print axioms` line can be a **stale `.olean` replay** — re-run with the
+      error lines visible before believing a axioms report.
 - [ ] 7.4 Sync the delta, re-run the scenario diff, archive per the workflow.
 
 ---
