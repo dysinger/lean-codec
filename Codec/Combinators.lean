@@ -216,6 +216,82 @@ about the *range*, not about `n`: there is no lower bound that repairs it. -/
 def manyUpTo {α : Type} (n : Nat) (p : Codec α) : Codec (List α) :=
   choice ((List.range (n + 1)).map (fun k => count k p))
 
+/-! ## An input lift, scoped to a wholly case-insensitive language
+
+`mapInput f hf` pre-composes a byte map `f` with every `satisfy` guard in a
+description. It exists because a format whose **whole** language is case-insensitive
+(a DNS label, a bare hex string) can be read through one lifted codec instead of one
+per leaf, and its roundtrip holds (measured: `Rel_mapInput_satisfy`).
+
+**It is not the tool for a sub-field, and that is a measurement, not a preference.**
+`UX-9` asked for "make one field of a mixed grammar case-insensitive", and this
+operator is the wrong answer to it, for two reasons that are facts about the code:
+
+1. **It widens the accepted *value* set.** Over `satisfy p`, `mapInput` tests `p (f b)`
+   but **yields the raw `b`** — `f` moves the test, never the value. So the lifted
+   codec accepts a value the strict one cannot encode, and no law relates the two: it is
+   a *different codec*, not the same one over a larger input alphabet.
+   `mapInput_widens` below is that fact as a theorem, on a concrete instance.
+2. **Over a `seq` it normalises every branch**, including the leg whose case is data.
+   A mixed grammar's case-sensitive field would be folded too.
+
+For a field of a mixed grammar the tool is `Iso.fieldNormal`, which takes the quotient
+at the field's own fixed type and leaves the surrounding legs alone. The distinction is
+also stated at that constructor, so a consumer meets it at the declaration rather than
+in a report (`openspec/reviews/UX-9-DECISION.md`).
+
+`hf` (`f` idempotent) is what lets a caller pass an already-normalised byte through the
+lift without the guard seeing a different image on a second application. -/
+def mapInput {α : Type} (f : UInt8 → UInt8) (hf : ∀ c, f (f c) = f c) : Codec α → Codec α
+  | .iso i d => .iso i (mapInput f hf d)
+  | .seq d₁ d₂ => .seq (mapInput f hf d₁) (mapInput f hf d₂)
+  | .alt d₁ d₂ => .alt (mapInput f hf d₁) (mapInput f hf d₂)
+  | .empty => .empty
+  | @Codec.pure _ inst x => @Codec.pure _ inst x
+  | .byte => .byte
+  | .satisfy p => .satisfy (fun c => p (f c))
+
+/-- **`mapInput` acts only on `satisfy`** — every other shape is carried through, which
+is the scope of the lift stated as one equation a consumer can read. -/
+theorem mapInput_iso (f : UInt8 → UInt8) (hf : ∀ c, f (f c) = f c) {α β : Type}
+    (i : Iso α β) (d : Codec α) :
+    mapInput f hf (Codec.iso i d) = Codec.iso i (mapInput f hf d) :=
+  rfl
+
+/-- **The lifted guard reads the byte's image, but the value stays the raw byte.** Over
+`satisfy p`, `mapInput` relates `b` to a one-byte string exactly when `p (f b)` holds —
+`f` moves the *test*, never the *value*. This is UX-9's FACT 2 as a law. -/
+theorem Rel_mapInput_satisfy (f : UInt8 → UInt8) (hf : ∀ c, f (f c) = f c)
+    (p : UInt8 → Bool) (b : UInt8) {n : Nat} (s : Bytes n) :
+    Rel (mapInput f hf (Codec.satisfy p)) b s ↔
+      p (f b) = true ∧ ∃ h : n = 1, h ▸ s = single b := by
+  show Rel (Codec.satisfy (fun c => p (f c))) b s ↔ _
+  rw [Rel_satisfy]
+
+/-- `'a'` → `'A'`, every other byte fixed — the byte map `mapInput_widens` is about. -/
+def foldAtoA (c : UInt8) : UInt8 :=
+  if c = 0x61 then 0x41 else c
+
+/-- `foldAtoA` is idempotent, so it may be passed to `mapInput`. -/
+theorem foldAtoA_idem : ∀ c, foldAtoA (foldAtoA c) = foldAtoA c := by
+  intro c
+  unfold foldAtoA
+  by_cases h : c = 0x61 <;> simp_all
+
+/-- **`mapInput` widens the accepted value set** (UX-9 FACT 2), on the concrete instance
+the docstring describes: `foldA` maps `'a'` to `'A'`, and `isUpperA` accepts only `'A'`.
+The bare `satisfy` **refuses** `'a'`; the lifted one **accepts** it, and yields `'a'`
+itself as the value. A consumer that re-encodes what it decoded is then encoding a value
+the strict codec cannot produce — which is why this operator is for a wholly
+case-insensitive language and `Iso.fieldNormal` is the tool for a field. -/
+theorem mapInput_widens :
+    (¬ Rel (Codec.satisfy (fun c => c = 0x41)) (0x61 : UInt8) (fun _ : Fin 1 => 0x61)) ∧
+    Rel (mapInput foldAtoA foldAtoA_idem (Codec.satisfy (fun c => c = 0x41)))
+        (0x61 : UInt8) (fun _ : Fin 1 => 0x61) := by
+  constructor
+  · rw [Rel_satisfy]; intro h; simp at h
+  · rw [Rel_mapInput_satisfy]; exact ⟨by decide, ⟨rfl, rfl⟩⟩
+
 /-! ## `Rel` characterizations for the derived combinators
 
 Each derived combinator has a `Rel` characterization that is a rewrite through the

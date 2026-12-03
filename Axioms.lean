@@ -40,8 +40,8 @@ counted. That sentence was false. What is now true, and asserted by the
 
 | `ConstantInfo` constructor | in the universe? | count today |
 | --- | --- | --- |
-| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **815** counted, **459** in the universe |
-| `defnInfo` | **yes** — the mention proxy | 359 |
+| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **819** counted, **463** in the universe |
+| `defnInfo` | **yes** — the mention proxy | 365 |
 | `opaqueInfo` | **NO, and that is a hole** — printed, so a non-zero count is loud | **0** |
 | `axiomInfo` | **NO, and that is a hole** — printed | **0** |
 | `inductInfo` / `ctorInfo` / `recInfo` / `quotInfo` | no — types and compiler machinery, no body to check | 8 / 14 / 8 / 0 |
@@ -142,11 +142,11 @@ failure mode. **It is not soundness.**
 
 ## Current state
 
-**459** public theorems are covered, by a partition with no third route:
+**463** public theorems are covered, by a partition with no third route:
 
 | side | count | what it is |
 | --- | --- | --- |
-| gated (`gatedNames`) | **390** | footprint pinned by `#print axioms` |
+| gated (`gatedNames`) | **394** | footprint pinned by `#print axioms` |
 | allowlisted (`generatedAuxAllowlist`) | **69** | not a law; reason recorded in place |
 | un-gated and unlisted | **0** | a build failure, by construction |
 
@@ -158,11 +158,11 @@ Gated footprint distribution — **generated** from the same `collectAxioms` res
 | footprint | count |
 | --- | --- |
 | `[propext, Quot.sound]` | 248 |
-| `[propext]` | 103 |
+| `[propext]` | 106 |
 | `[Quot.sound]` | 7 |
-| axiom-free | 32 |
+| axiom-free | 33 |
 | anything else | 0 |
-| **total** | **390** |
+| **total** | **394** |
 
 `[propext, Classical.choice, Quot.sound]` rows: **0** — every gated law is
 inside the discipline.
@@ -172,8 +172,8 @@ Definitions, by the third check:
 
 | side | count | what it is |
 | --- | --- | --- |
-| public `def`s (after dropping compiler machinery) | **147** | the universe |
-| named by a gated theorem's type | **122** | *mentioned* — the proxy's whole measurement (a mention, not a strength claim) |
+| public `def`s (after dropping compiler machinery) | **149** | the universe |
+| named by a gated theorem's type | **124** | *mentioned* — the proxy's whole measurement (a mention, not a strength claim) |
 | `definitionSurfaceAllowlist` | **25** | no law; reason recorded in place |
 | silent | **0** | a build failure, by construction |
 
@@ -1260,6 +1260,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.Rel_empty
   ,`Codec.Rel_iso
   ,`Codec.Rel_manyUpTo
+  ,`Codec.Rel_mapInput_satisfy
   ,`Codec.Rel_maybe_none
   ,`Codec.Rel_maybe_some
   ,`Codec.Rel_of_encodeWhole
@@ -1463,6 +1464,7 @@ def gatedNames : List Lean.Name := [
   ,`Codec.firstResult_pure
   ,`Codec.firstResult_satisfy
   ,`Codec.flatMap_singleton_eq_map
+  ,`Codec.foldAtoA_idem
   ,`Codec.foldl_push_append
   ,`Codec.foldl_push_data
   ,`Codec.functional_byte
@@ -1484,6 +1486,8 @@ def gatedNames : List Lean.Name := [
   ,`Codec.length_packedCands_le
   ,`Codec.lengths_eq_of_const
   ,`Codec.list_ofFn_getElem_clean
+  ,`Codec.mapInput_iso
+  ,`Codec.mapInput_widens
   ,`Codec.map_toList_eq_ofFn_none_iff
   ,`Codec.mem_decodeArray_iff
   ,`Codec.mem_map_range_iff
@@ -2008,15 +2012,15 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 459
+  let expectedPub := 463
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
-  let expectedGated := 390
+  let expectedGated := 394
   let expectedAllow := 69
-  let expectedDefs := 147
-  let expectedMentioned := 122
+  let expectedDefs := 149
+  let expectedMentioned := 124
   let expectedDefAllow := 25
   let mut bad : Array String := #[]
   if pub.size != expectedPub then
@@ -2184,8 +2188,8 @@ run_cmd do
   -- who had already stopped reading the log. So the census asserts, and the header's
   -- cells are bound to these same constants *by the reader arm* (below), which is what
   -- makes the two halves of the defect impossible to fix separately (NB-N4).
-  let expectedThm := 815
-  let expectedDef := 359
+  let expectedThm := 819
+  let expectedDef := 365
   let expectedInduct := 8
   let expectedCtor := 14
   let expectedRec := 8
@@ -3536,6 +3540,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.Rel_manyUpTo' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.Rel_manyUpTo
+/-- info: 'Codec.Rel_mapInput_satisfy' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.Rel_mapInput_satisfy
 /-- info: 'Codec.Rel_maybe_none' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Codec.Rel_maybe_none
@@ -4145,6 +4152,9 @@ why it was fixed instead of documented.
 /-- info: 'Codec.flatMap_singleton_eq_map' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Codec.flatMap_singleton_eq_map
+/-- info: 'Codec.foldAtoA_idem' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.foldAtoA_idem
 /-- info: 'Codec.foldl_push_append' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.foldl_push_append
@@ -4208,6 +4218,12 @@ why it was fixed instead of documented.
 /-- info: 'Codec.list_ofFn_getElem_clean' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.list_ofFn_getElem_clean
+/-- info: 'Codec.mapInput_iso' does not depend on any axioms -/
+#guard_msgs in
+#print axioms Codec.mapInput_iso
+/-- info: 'Codec.mapInput_widens' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Codec.mapInput_widens
 /-- info: 'Codec.map_toList_eq_ofFn_none_iff' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Codec.map_toList_eq_ofFn_none_iff
