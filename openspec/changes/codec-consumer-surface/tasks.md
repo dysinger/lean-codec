@@ -514,6 +514,29 @@ Iso α (Normal (Bytes k) norm)`, where **`hfix` is the encoder's normal-form
       `digitVal_of_singleton` + the alphabet round trip — ~40 probe-lines. That is
       the 7.2 finding (a) in its smallest form, and it is why 7.2's glue is not zero.
 - [ ] 7.4 Sync the delta, re-run the scenario diff, archive per the workflow.
+      **BLOCKED ON AN OWNER DECISION, not on work.** 7.2's verify clause ("the glue is
+      near zero … If it is not, the change is not done") **FAILED**: ~22 of ~46 glue
+      lines are gone and ~24 remain, in two named causes (`readNumeralNat` is
+      deliberately not strict; no library lemma bounds a numeral's digit count). Three
+      options, and this task records the question rather than choosing:
+
+      1. **Accept and archive** — treat 7.2's check as failed-with-reasons, mark the two
+         residues as follow-up work, sync and archive. The change's *stated* deliverables
+         (UX-5's witness, UX-4's two leaf theorems, UX-7/16's roundtrip law, `UX-9`'s
+         field path) all exist and are cited at the consumer; what is uncounted is a
+         lemma nobody has written.
+      2. **Close residue (b) first** — add a digit-count bound to `basen`
+         (`(natDigits b m).length ≤ k` for `m < b^k`, the general form the probe proves
+         inline) and re-measure. Small, real, and outside this change's declared scope,
+         which is why it is a question.
+      3. **Amend 7.2's verify clause** to the measured decomposition, then archive.
+
+      **Archive order is unchanged and independent of the choice**: `codec-manyupto-consumesbyte`
+      archives first (its `tasks.md` §4), then `gate-universe-closure`, `paper-attribution-closure`,
+      `codec-diagnostics-and-split`, `performance-honesty`, `codec-consumer-surface`.
+      Pre-archive routine: re-run the live spec's scenario count against the deltas
+      (the MODIFIED-block hazard), `openspec validate --all`, and
+      `nix build .#checks.aarch64-darwin.formatting` on the **git tree**.
 
 ---
 

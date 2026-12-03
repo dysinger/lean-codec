@@ -2,40 +2,76 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: six remediation changes open — **`codec-consumer-surface` §6 is DONE; start §7.2**
+> ## START HERE: six remediation changes open — **`codec-consumer-surface` §7.2/§7.3 are LANDED; decide 7.4**
 >
 > **Run `openspec list --json` first; it is the authority. This block is the pointer.**
 >
-> ### State at 2026-12-04 (end of session — `codec-consumer-surface` §6 LANDED, unarchived)
+> ### State at 2026-12-04 (second session — `codec-consumer-surface` 33/34, unarchived)
 >
 > |                         |                                                                                                                  |
 > | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
 > | **open changes**        | **six** — `openspec list --json` is authoritative                                                                |
-> | **landed this session** | `codec-consumer-surface` **§6 (6.1–6.5)** and **7.1** — **31/34** tasks total                                    |
+> | **landed this session** | `codec-consumer-surface` **§7.2** and **§7.3** — **33/34** tasks total                                           |
 > | **validate**            | `openspec validate --all` **17 passed, 0 failed**                                                                |
-> | **next action**         | **`/opsx-apply codec-consumer-surface`**, starting at **task 7.2**                                               |
+> | **next action**         | **an OWNER DECISION at task 7.2** (see below), then **7.4** sync + archive                                       |
 > | **the gate**            | `codec` **`463 = 394 + 69`**, defs **`149 = 124 + 25`**; `basen` **`763 = 709 + 54`**, defs **`188 = 170 + 18`** |
 > | **the plan**            | `openspec/reviews/BATCH.md`; **and `codec-manyupto-consumesbyte/tasks.md` §4 for archive order**                 |
 > | **two repos**           | `codec` edits here, `basen` edits in `../lean-basen` — separate git repos, separate commits                      |
 >
-> ### §7.2–§7.4 are the only tasks left, and §7.2 is SCRATCH WORK, not a new repo
+> **The gate did not move** — §7.2/§7.3 added no theorem to either library. If a session
+> finds it moved, that session changed something it did not intend to.
 >
-> **"the `lean-ip` probes" means the probes the audit wrote — there is no `lean-ip`
-> repository.** They live in `../lean-basen/scratch/` (`probe08-octet.lean` — the 71-line
-> proved octet with ~46 glue lines — `probe31-dotted.lean`, `probe37-e2e.lean`) and
-> `scratch/` here (`probe18-choice.lean`). The consumer library is still an **owner
-> decision** this change does not make; §7.2/7.3 are scratch probes in these two repos,
-> and the deliverable is the rewritten probes plus the **glue count recorded in the
-> task**. The full scope note is in `tasks.md` 7.2, measured so the next session does not
-> hunt for a `lean-ip` checkout that does not exist.
+> ### §7.2's verify clause FAILED, on purpose, and 7.4 is gated on what to do about it
 >
-> **7.3 carries the hex-digit consumer deferred from 6.3.** 6.3 landed `Iso.fieldNormal`
-> and verified it only with a minimal composition probe
-> (`codec/scratch/s63-fieldNormal.lean`). The real **hex-digit** field
-> (`Bytes 1` → `Fin 16` over `[0-9A-F]`, read case-insensitively) is `hexdig`-in-a-mixed-
-> grammar, so it is 7.3's artifact. Two facts budgeted in the task: an **inline `by omega`
-> in a dependent `Fin` proof position leaks `Classical.choice`** (name every bound), and a
-> green `#print axioms` can be a **stale `.olean` replay**.
+> The task says _"the glue is near zero … If it is not, the change is not done."_ The
+> rewrite is `scratch/probe08-octet-rw.lean` (tracked, `3935b2e`) and the count is
+> **~22 of ~46 glue lines gone, ~24 remain**, in two named causes, both recorded in
+> `tasks.md` 7.2 rather than massaged:
+>
+> 1. **`readNumeralNat` is deliberately NOT strict** (§4.3's own decision), so a
+>    `dec-octet` field's `Iso.law` still proves `isNumeralSpelling` itself. This is a
+>    _scope_ consequence the change chose; the strict reader the consumer wants is
+>    `readNumeral` (§4.4), which is a different codec. **The probe's `hsl` goal is still
+>    open** — that is the residue.
+> 2. **No library lemma bounds a numeral's digit count.** `unapply`'s `1..3` bound cost
+>    ~18 probe-local lines (`natDigits 10 m` has at most `k` digits for `m < 10^k`, proved
+>    by induction inside the probe). This is a **real missing lemma the audit never
+>    named** — `grep natDigits_length` in `../lean-basen/BaseN/` finds nothing.
+>
+> **The owner's three options, which this file does not choose:**
+> accept-and-archive (record the failure, mark 1) and 2) as follow-ups); close residue 2) first with a `natDigits`-length lemma in `basen`; or amend 7.2's verify clause to the
+> measured decomposition. **Do not archive before the owner picks one** — 7.4's
+> `tasks.md` entry records the question.
+>
+> ### §7.3 landed, and its finding is the one to carry forward
+>
+> `scratch/s73-hexdig.lean` — the full `hexdig`-in-a-mixed-grammar probe deferred from 6.3.
+> `hexdig` is a `Bytes 1` field read through **`Iso.fieldNormal` over `upperBytes`**, with
+> **no hand-rolled `upperHex`**; it compiles with no `sorry`.
+>
+> **The leak class 7.3 budgeted arrived, but not from where the budget said.** The task
+> predicted an inline `by omega` in a dependent `Fin` position. Measured, the leak is
+> **a decided `if x < 16` at a variable** — `hexStrict`, `hexFieldUnapply_hfix` and
+> `hexdig` all read `[propext, Classical.choice, Quot.sound]` while the library-only steps
+> (`hexByte_val`, `hexVal_spec`, `hex_bound`, `of_singleton`) are `[propext, Quot.sound]`.
+> **The leak-free shape needs the bound in the value's _type_ (`Fin 16`), not in an `if`** —
+> a change to the consumer's value type, which `codec` cannot make for it. This is in the
+> `lean` skill as the concrete instance.
+>
+> **Measured rows** (run, pasted in the file): `hexVal "A" = some 10`, `"a" = none`
+> (the strict field is uppercase-only — that is what the quotient is for), `"G" = none`,
+> `"AB" = none`, `hexStrict.unapply 10 = some [65]`.
+>
+> ### Session mechanics worth carrying (cost time, both will recur)
+>
+> 1. **`lake env lean` from `codec` cannot see `BaseN`.** A probe that `import BaseN`
+>    needs `LEAN_PATH="$(pwd)/.lake/build/lib/lean:$(pwd)/../lean-basen/.lake/build/lib/lean"`.
+>    Without it the error is `unknown module prefix 'BaseN'` — a path problem, never a
+>    missing module.
+> 2. **A `show` tactic does not unfold a structure's field.** `show hexField.unapply x =
+some s` at `Iso.inverse hexField`'s `apply` fails with "not definitionally equal";
+>    go through `Iso.inverse`'s own definitional equation, or state the shape as a `have`
+>    at the reducer that does fire.
 >
 > ### §6 landed: what it decided, so it is not re-litigated
 >
@@ -911,14 +947,15 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 **Six changes are open as of 2026-12-04** — read `openspec list --json` for the task
 counts, which move every session and are not restated here. `openspec validate --all` is
 **17 passed, 0 failed**. They are the remaining remediation batch for the 2026-11-27
-audit, and the top of this file carries the landing order and the exact next task
-(`codec-consumer-surface` 7.2). `openspec/reviews/BATCH.md` has the plan;
+audit, and the top of this file carries the landing order and the one open decision
+(`codec-consumer-surface` 7.2's glue count, then 7.4). `openspec/reviews/BATCH.md` has the plan;
 `openspec/reviews/VERIFICATION.md` has what was measured and what was refuted.
 
-**`codec-consumer-surface` is 31/34, not archived**: §1–§6 landed across the last three
-sessions (`codec` `463 = 394 + 69`/defs `149 = 124 + 25`; `basen` `763 = 709 + 54`/defs
-`188 = 170 + 18`), and §7 is open (7.2–7.3 the `lean-ip` scratch probes and the glue
-re-count, 7.4 sync+archive). **Three plan statements were measured FALSE and corrected in
+**`codec-consumer-surface` is 33/34, not archived**: §1–§6 landed across three sessions
+and §7.2/§7.3 in a fourth (`codec` `463 = 394 + 69`/defs `149 = 124 + 25`; `basen`
+`763 = 709 + 54`/defs `188 = 170 + 18` — unmoved by §7, which added no theorem). Only
+**7.4** is open, and it is gated on an owner decision about 7.2's **failed** verify
+clause (the glue re-count), recorded in the START HERE block and at `tasks.md` 7.4. **Three plan statements were measured FALSE and corrected in
 place** (§2.3's `Unambiguous` hypothesis, §2.5's claim that the counterexample fails
 `Rel_of_encodeWhole`, §4.3's `"010"` witness), plus one _class_ of defect — a footprint
 guessed from the goal's shape — **four** times across the sessions. §6 added a second
