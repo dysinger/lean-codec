@@ -280,6 +280,107 @@ theorem decodeNormal_encode {S : Type} {α : Type} {norm : S → S} (nz : Normal
   rw [decodeNormal_of_fixed nz i s hfix]
   exact (i.law x ⟨s, hfix⟩).1 h
 
+/-! ## `Iso.fieldNormal`: the quotient at a **field**, not at the buffer
+
+`decodeNormal` above normalises a **whole** `S`; a field of a mixed grammar is a
+**suffix** of one, so it cannot reach `decodeNormal` at all. This section is that
+case, and it is the thing `UX-9` measured the absence of: `Normal.lean`'s scope
+statement was correct that the layer is whole-carrier and said nothing about taking
+the quotient **per field**, which is what a hex group inside an address needs.
+
+The constructor is `Iso.fieldNormal`, and it composes with the `Iso` layer rather
+than with `Codec` — the consumer's field is an `Iso α (Normal (Bytes k) norm)`, used
+at the field's own type inside a `seq`, with the case-sensitive legs read by
+`satisfy` directly. Because a `Bytes k` field preserves its length by construction
+(the instantiation the module header calls sound), the quotient is well formed and
+needs no separate length obligation. The mixed-grammar worked example is in this
+module's header.
+
+**The hypothesis is the encoder's, not the law's.** `fieldNormal` takes an `Iso α
+(Bytes k)` reading the field on **canonical spellings** plus `hfix` — *the encoder
+emits a normal form* — which is exactly the per-codec obligation `decodeNormal_encode`
+carries, stated here as a hypothesis because a field's strict `Iso` cannot prove it
+for itself. The `Iso.law` is then **unconditional**: the quotient lives in the
+object, so no law is relaxed. -/
+
+namespace Iso
+
+/-- **This fixed-width field is read modulo `norm`.** Given the strict reading `i : Iso
+α (Bytes k)` and the encoder's normal-form obligation `hfix`, produce the reading into
+the quotient `Normal (Bytes k) norm`. `apply` runs the strict `Iso` and presents its
+output as a normal form (via `hfix`); `unapply` discards the spelling and runs the
+strict inverse on the representative, which is what makes two spellings of one value
+produce one `α`.
+
+Deliberately **not** stated with a `Normalizer` instead of `hfix`: `idem` fixes
+`norm (norm s) = norm s`, which does not make `apply` land on a fixed point, so the
+`apply` half of the law is unprovable from it (measured — the `Normalizer`-only form
+leaves `i.unapply (norm s) = some a` open for a plain `s`). The obligation is on what
+the *encoder* emits, and that is `hfix`. -/
+def fieldNormal {k : Nat} {norm : Bytes k → Bytes k}
+    {α : Type} (i : Iso α (Bytes k))
+    (hfix : ∀ (a : α) (s : Bytes k), i.apply a = some s → norm s = s) :
+    Iso α (Normal (Bytes k) norm) where
+  apply a :=
+    match h : i.apply a with
+    | some s => some (⟨s, hfix a s h⟩ : Normal (Bytes k) norm)
+    | none => none
+  unapply f := i.unapply f.raw
+  law := by
+    intro a f
+    constructor
+    · intro h
+      split at h
+      · rename_i s hs
+        simp only [Option.some.injEq] at h
+        subst h
+        show i.unapply s = some a
+        exact (i.law a s).1 hs
+      · rename_i hs
+        exact absurd h (by simp)
+    · intro h
+      have ha : i.apply a = some f.raw := (i.law a f.raw).2 h
+      split
+      · rename_i s hs
+        have hsr : s = f.raw := by rw [hs] at ha; exact Option.some.inj ha
+        subst hsr
+        congr 1
+      · rename_i hs
+        rw [hs] at ha
+        exact absurd ha (by simp)
+
+/-- The constructor adds no second inverse: at a normal form, `fieldNormal`'s `unapply` is
+the strict `Iso`'s applied to the representative. So a consumer can read, encode and read
+again with the strict `Iso`'s own law and nothing else. -/
+theorem fieldNormal_unapply {k : Nat} {norm : Bytes k → Bytes k} {α : Type}
+    (i : Iso α (Bytes k))
+    (hfix : ∀ (a : α) (s : Bytes k), i.apply a = some s → norm s = s)
+    (f : Normal (Bytes k) norm) :
+    (Iso.fieldNormal i hfix).unapply f = i.unapply f.raw :=
+  rfl
+
+/-- **`apply` lands only on canonical spellings.** Whatever a value encodes to through
+`fieldNormal` is exactly what the strict `Iso` encoded it to, and that is a normal form.
+This is the write-side fact `hfix` buys, and it has real content: the strict `Iso` alone
+cannot state it, because it has no notion of `norm`. A consumer reads it as "the field's
+encoder never emits a non-canonical spelling". -/
+theorem fieldNormal_apply_canonical {k : Nat} {norm : Bytes k → Bytes k} {α : Type}
+    (i : Iso α (Bytes k))
+    (hfix : ∀ (a : α) (s : Bytes k), i.apply a = some s → norm s = s)
+    (a : α) (f : Normal (Bytes k) norm)
+    (h : (Iso.fieldNormal i hfix).apply a = some f) :
+    ∃ s, i.apply a = some s ∧ norm s = s ∧ f.raw = s := by
+  have h' : (match h : i.apply a with
+             | some s => some (⟨s, hfix a s h⟩ : Normal (Bytes k) norm)
+             | none => none) = some f := h
+  split at h'
+  · rename_i s hs
+    have hf : (⟨s, hfix a s hs⟩ : Normal (Bytes k) norm) = f := Option.some.inj h'
+    exact ⟨s, hs, hfix a s hs, by rw [← hf]⟩
+  · exact absurd h' (by simp)
+
+end Iso
+
 /-! ## A concrete byte map: the ASCII case fold
 
 Moved here from `../lean-basen` (`codec-consumer-surface` §6.1), which reverses
