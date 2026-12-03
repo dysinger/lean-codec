@@ -13,7 +13,7 @@ Guidance for AI coding agents working in this repository.
 > | **open changes**        | **six** — `openspec list --json` is authoritative                                                                |
 > | **landed this session** | `codec-consumer-surface` **§7.2** and **§7.3** — **33/34** tasks total                                           |
 > | **validate**            | `openspec validate --all` **17 passed, 0 failed**                                                                |
-> | **next action**         | **an OWNER DECISION at task 7.2** (see below), then **7.4** sync + archive                                       |
+> | **next action**         | **an OWNER DECISION on 7.2's failed verify clause** (see below), then **7.4** sync + archive                     |
 > | **the gate**            | `codec` **`463 = 394 + 69`**, defs **`149 = 124 + 25`**; `basen` **`763 = 709 + 54`**, defs **`188 = 170 + 18`** |
 > | **the plan**            | `openspec/reviews/BATCH.md`; **and `codec-manyupto-consumesbyte/tasks.md` §4 for archive order**                 |
 > | **two repos**           | `codec` edits here, `basen` edits in `../lean-basen` — separate git repos, separate commits                      |
