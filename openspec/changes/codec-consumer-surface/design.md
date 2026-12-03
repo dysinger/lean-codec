@@ -252,6 +252,38 @@ does NOT do" is correct that the layer is length-agnostic and whole-carrier; wha
 never says is that the quotient may be taken **per field**, which is the thing a mixed
 grammar needs and the thing the reviewer spent a probe discovering.
 
+**This reverses an archived decision, and that is what the archive asked for.**
+`openspec/changes/archive/2026-11-15-basen-uppercase-prepass/design.md` D1 put
+`upperByte`/`upperBytes` in `basen` with the explicit rider _"Revisit when a second one
+appears"_ — the abstraction was not to be promoted before its second instance, because
+promoting on one instance is the trap that produced seven `:= rfl` theorems in
+`basen-radix` §8.4. `UX-9` **is** the second instance: the pre-pass's read side does not
+compose with its write side, and the fix needs a byte map that lives at a **field of a
+mixed grammar**, not at a buffer. So §6.1 is the revisit D1 scheduled, not a reversal of
+its reasoning — and the archive's D1 and `tasks.md` §6.5 should both be annotated with
+this pointer when §6 lands, so the two do not read as contradictory. `upperByte` is
+inserted, not moved-in-spirit: `basen` re-exports it, so `basen`'s imports and its own
+`upperNormalizer` instance are unchanged.
+
+**What the next session will find, pre-flight (measured, not remembered).**
+
+- The defs are at `../lean-basen/BaseN/Common.lean:801-805` (`upperByte`, `upperBytes`),
+  with their laws at 809-845 (`upperByte_eq_self_of_not_lower`, `upperByte_toNat`,
+  `upperByte_lower`, `upperByte_idem`, `upperBytes_idem`) and the `Normalizer` instance
+  `upperNormalizer` at the file's end. The whole block sits under a `/-!` section headed
+  "The case pre-pass" whose prose states the `basen`-keeps-it rationale — that prose has
+  to move with the code.
+- `basen`'s re-export is the thing that makes the move source-compatible: it already
+  imports `Codec`, so a `def upperByte := Codec.upperByte`-shaped alias (or an
+  `export`/`abbrev`) keeps every `BaseN.Common.upperByte` reference working. **Check
+  whether `basen`'s gate counts the alias** — `basen` has a definition-coverage arm that
+  refuses a public `def` no law mentions, exactly as it refused §5.2's three aliases
+  until three `rfl` laws named them.
+- `codec`'s `[S3]` ("no concrete format") is what D1 leaned on. Moving a _byte_ map is
+  not a _format_: it knows nothing about base 16 or 32, only that `a`–`z` fold to
+  `A`–`Z`. Say that in the new module's docstring rather than leaving the `[S3]` tension
+  for a reviewer to raise.
+
 ## Risks / Trade-offs
 
 - **Gate load.** This change adds ~15 declarations, each needing a `#guard_msgs` block

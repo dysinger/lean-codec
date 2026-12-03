@@ -2,91 +2,110 @@
 
 Guidance for AI coding agents working in this repository.
 
-> ## START HERE: six remediation changes open — **§1 and §2.1–2.2 of `codec-consumer-surface` are DONE; start §2.3**
+> ## START HERE: six remediation changes open — **`codec-consumer-surface` §2–§5 are DONE; start §6.1**
 >
 > **Run `openspec list --json` first; it is the authority. This block is the pointer.**
 >
-> ### State at 2026-12-01 (end of session — `codec-consumer-surface` §1 + §2.1/2.2 LANDED unarchived)
+> ### State at 2026-12-03 (end of session — `codec-consumer-surface` §2–§5 LANDED, unarchived)
 >
-> |                         |                                                                                                                         |
-> | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-> | **open changes**        | **six** — `openspec list --json` is authoritative                                                                       |
-> | **landed this session** | `codec-consumer-surface` **§2.1 and §2.2** — plus a **correction to §2's own spec delta, D2 and tasks** (§2.3–2.6 open) |
-> | **validate**            | `openspec validate --all` **17 passed, 0 failed**                                                                       |
-> | **next action**         | **`/opsx-apply codec-consumer-surface`**, starting at **task 2.3**                                                      |
-> | **the gate**            | `codec` **`457 = 375 + 82`**, defs `143 = 118 + 25`; `basen` **`764 = 704 + 60`**, defs `185`                           |
-> | **the plan**            | `openspec/reviews/BATCH.md`; **and `codec-manyupto-consumesbyte/tasks.md` §4 for archive order**                        |
+> |                         |                                                                                                                  |
+> | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+> | **open changes**        | **six** — `openspec list --json` is authoritative                                                                |
+> | **landed this session** | `codec-consumer-surface` **§2 (2.3–2.6), §3 (3.1–3.4), §4 (4.1–4.6), §5 (5.1–5.4)** — 24/34 tasks total          |
+> | **validate**            | `openspec validate --all` **17 passed, 0 failed**                                                                |
+> | **next action**         | **`/opsx-apply codec-consumer-surface`**, starting at **task 6.1**                                               |
+> | **the gate**            | `codec` **`451 = 382 + 69`**, defs **`144 = 119 + 25`**; `basen` **`768 = 714 + 54`**, defs **`190 = 172 + 18`** |
+> | **the plan**            | `openspec/reviews/BATCH.md`; **and `codec-manyupto-consumesbyte/tasks.md` §4 for archive order**                 |
+> | **two repos**           | `codec` edits here, `basen` edits in `../lean-basen` — separate git repos, separate commits                      |
 >
-> ### `UX-7` was mis-specified in three documents, and the fix is a STRONGER law
+> ### §6 is the next session, and it is a cross-repo MOVE — read this first
 >
-> **This is the thing to read before touching §2.3–2.6.** `design.md` D2 as first
-> written asked for `decodeWholeOne_encodeWhole` **unconditionally**. That statement is
-> **false**, and it is not a missing tactic: `decodeWholeOne_eq` reduces it to
-> `decodeFull … = some [x]`, and pinning `decodeFull`'s returned list to a _given_
-> full-consumption result is `decodeFull_spec`'s second direction, which
-> hypothesis-checks `huniq`. The task's claim that it was "the composition of the three
-> existing theorems" was wrong.
+> **§6.1 moves `upperByte`/`upperBytes` from `basen` into `codec`.** That is a reversal of
+> an archived decision, and the archive _asked for the reversal_: `basen-uppercase-prepass`
+> D1 said _"Revisit when a second one appears"_. `UX-9` is that second instance (the
+> pre-pass's read side does not compose with its write side; the fix needs a byte map at a
+> **field** of a mixed grammar, not at a buffer). `design.md` D7 carries the full argument
+> and a measured pre-flight; task 6.1 carries the same in brief. **Annotate the archived D1
+> and its `tasks.md` §6.5 with a pointer in the §6.1 commit**, or the two read as
+> contradictory.
 >
-> **`PAPER.md:477` decides which way to fix it, and the answer is not "add the
-> hypothesis".** The paper's `parse` is `[x | (x, "") ← p s]` — the **list of all
-> full-consumption results** — and `decodeFullArrayRoot`'s own docstring says **"It
-> searches, it does not commit"**. So `huniq` is not a property of the paper's semantics;
-> it is the toll for reading a list as a list of length ≤ 1. The corrected law is the
-> membership statement, and it is **hypothesis-free**:
+> Measured pre-flight, so the next session does not rediscover it: the defs are at
+> `../lean-basen/BaseN/Common.lean:801-805`, the laws 809-845, `upperNormalizer` at the
+> file's end, and the whole block sits under a `/-!` section whose prose states the
+> `basen`-keeps-it rationale — **the prose moves with the code**. `BaseN/Common.lean`
+> already imports `Codec`, so the `basen` re-export is an alias — but `basen`'s
+> definition-coverage arm refuses a public `def` no law mentions (§5.2 hit exactly this and
+> needed three `rfl` laws), so budget for that.
 >
-> ```lean
-> theorem Rel_of_encodeWhole (he : encodeWhole d x = some a) : Rel d x (arrayToBytes a)
-> ```
+> ### Four plan statements this session MEASURED to be FALSE — none is a tactic problem
 >
-> **Lesson, and it is the `UX-5b` shape again:** when a plan hands you a law you cannot
-> prove, the first question is not "what hypothesis repairs it" but **"is the law the one
-> the specification actually states"**. Here it was not, and the plan's law was the weaker
-> of the two. Do not re-derive this: `design.md` D2 carries the measurement.
+> This is the thing to internalise before §6/§7: **the plan's hypotheses, not the plan's
+> tactics, were the defects, four times.** Each was found by _attempting_ what the task
+> asked, and each is now corrected in its own document.
+>
+> 1. **§2.3's `Unambiguous d`** — wrong **direction of strength**. `huniq ⟹ Unambiguous`
+>    is provable (so `Unambiguous` is the _weaker_ hypothesis and a law taking only it is
+>    the _stronger_ claim) and that stronger claim is **false**: a codec can relate one
+>    **value** to a string and still admit two full-consumption **lists** to it. Landed
+>    `decodeWholeOne_encodeWhole_of_huniq` (+ `Bytes` twin) plus
+>    `decodeRepeat_singleton_mem`. Proofs in `scratch/s23-*.lean`.
+> 2. **§2.5's "the `UX-7` counterexample fails `Rel_of_encodeWhole`"** — **impossible**:
+>    that theorem is `encode_rel` read through `encodeWhole_eq`, unconditional for every
+>    codec. It fails the **committing view**, not the membership law. The spec scenario
+>    said the encoded value "is not among the results" — refuted, corrected.
+>    `scratch/s25-probe.lean`.
+> 3. **§4.3's "`"010"` rejects on canonicality"** — false: `readNumeralNat 10 3 255
+"010" = some 10`. The task contradicted its own D3 ("no canonicality rule"); the code
+>    follows D3.
+> 4. **Three guessed `#print axioms` footprints** (`[propext, Quot.sound]` written from the
+>    goal's _shape_; measured `[propext]` / other). The stated-footprint arm named each
+>    one. **Never write a footprint from inspection** — the arm exists because this is the
+>    most tempting of the false-sentence classes.
+>
+> **The generalisation, which is now three sessions old:** when a plan hands you a
+> hypothesis or a law, check _the direction of strength_ and _whether it is the law the
+> spec states_ before reaching for tactics. Both times the answer was "the plan is wrong",
+> and both times the proof attempt is what said so.
 >
 > ### What landed this session, so it is not re-derived
 >
-> - **§2.1 `relRepeat_singleton`** (`Codec/Codec.lean`, with `splice_full` as its
->   helper): `relRepeat R [x] n s ↔ R x s`. Both `[propext, Quot.sound]`-only. Trap:
->   **`n - n` is not definitional to `0`** in this toolchain, so the empty tail is
->   transported by `(Nat.sub_self n) ▸ emptyBytes`, not `rfl`.
-> - **§2.2 `Rel_of_encodeWhole`** (`Codec/Packed.lean`) — **four** declarations, because the
->   `Array`↔`Bytes` bridge it needs did not exist: the law plus `size_eq_of_toList`
->   (`[propext]`), `arrayToBytes_eq_of_toList` and `arrayToBytes_cast_eq`. Two facts the
->   next reader needs: the pointwise read **must** go through `getElem?` +
->   `Option.some.inj` (the `getElem` dependent index defeats the naive rewrite, and that,
->   not the tactics, is where the time went); and `Codec/Packed.lean` **now imports
->   `Codec.Sound`** (it needs `encode_rel`; `Sound` never mentions anything from `Packed`,
->   measured, so no cycle).
-> - **Use `cases`, not `match`, on an `Option` where the gate's census is watching.**
->   `match` on `encode d x` emitted a `brecOn.go` compiler worker and moved `defnInfo`
->   `353 → 354`; `cases` does not. Measured by reverting the file and re-running the
->   census — the same discovery `docs-truth-closure` made about `"go"`, arriving from the
->   other direction (this time we _avoided_ the worker rather than allowlisting it).
->
-> ### §1 (landed 2026-11-29), so it is not re-derived
->
-> **`codec-consumer-surface` §1 (tasks 1.1–1.5) is implemented, committed, and green; the
-> change is deliberately NOT archived** because §2–§7 are still open. Read `tasks.md`
-> before implementing anything else in it.
->
-> - `choiceConsumesByte` — the witness `decodeWholeOne`/`decodeWhole` need for an
->   alternation. **Written with `by induction`, not equation-compiler recursion at the
->   `List` argument** — the latter elaborates to a `List.brecOn`-rooted body that the
->   gate's projection classifier mis-read as a bare projection (which would have
->   allowlisted it and un-gated it). See `P1` below.
-> - `not_optionalConsumesByte` and `not_manyUpTo_consumesByte` — the two negatives.
-> - `countZero_decode` — the antecedent of the second, and a **`rfl`-derived restatement**;
->   its docstring says so rather than pretending to be a law.
+> - **§2.3** `decodeWholeOne_encodeWhole_of_huniq`, `decodeWholeOneBytes_encodeWholeBytes_of_huniq`,
+>   `decodeRepeat_singleton_mem` (`([x], Suffix.empty n) ∈ decodeRepeat d h n s ↔ Rel d x s`),
+>   and a `private` `relRepeat_at_empty_suffix`. Trap: the transport `s = r.prepend s₀`
+>   sits **under a dependent `relRepeat` index**, so `rw` does not fire on the goal —
+>   needs a `subst`-friendly hypothesis (the §2.1 trap, second occurrence).
+> - **§2.4** `decodeWholeOneBytes_spec` (`decodeWholeOneBytes d h s = some x ↔ decodeFull d h
+n s = some [x]`). Two rewrites: the `Array` goal is `decodeWholeBytes`'s own body, so
+>   `decodeWholeBytes_spec` reads it at `n`/`s`.
+> - **§3.1** `Iso.ofPartial` + `ofPartial_apply`/`_unapply`/`_roundtrip`. It does **not**
+>   remove a hypothesis (`Iso.law` _is_ the biconditional); it removes the
+>   `constructor`/`intro`/`Option.some.inj` boilerplate and lets both directions be
+>   `Option`-valued. Leaf verified in `scratch/s31-leaf.lean`.
+> - **§4** `BaseN.RadixCodec.readNumeralDigits` / `readNumeralNat` (+ `…_spec` some-form
+>   contracts). Home = `RadixCodec.lean` beside `readNumeral` (decision recorded in the
+>   section header and README). Neither needs an alphabet predicate — **`toNat` already
+>   rejects off-alphabet bytes**.
+> - **§5.1** `isDigitsOnly_ofNat`, `eq_ofNat_of_toNat` — the two theorems that close a
+>   numeral leaf's `Iso.law`. `scratch/s51-leaf.lean` is a worked hex-digit leaf.
+> - **§5.2/5.3** renames `isCanonical → isReduced`, `isDigitsOnly → isNumeralSpelling`,
+>   `numeralText → readNumeral`, each with a `def` alias **and** a `rfl` law naming it
+>   (the definition-coverage arm refuses an alias no law mentions — §5.2 hit this).
+>   Removal condition is a _checkable condition_, not a date.
+> - **§4.4** `readNumeral` is now `readNumeralDigits b ds.length ds` behind `isReduced`.
+> - **Noemal text**: `basen`'s pins are **by hand** (no generator); every `basen` change
+>   moves `expectedPub`/`expectedGated`/`expectedDefs`/`expectedMentioned`/`statedDist*`/
+>   `statedPrintBlockCount`/`statedGatedNamesCount` and several prose figures — the gate
+>   prints each one it wants, one build at a time.
 >
 > ### `P1` — the gate hole, and why its fix is DEAD CODE
 >
 > `CodecAxioms.isBareProj` classified a `List.brecOn`-rooted structural recursion as a bare
 > projection. `isValueRecursion` now excludes `brecOn`/`recOn`/`rec`/`casesOn`/`fix`/`below`
 > at the **root** of a body. **Measured: 260 bodies match the names, 14 bare projections
-> exist, 0 are hidden.** But because §1 then wrote the theorem as `by induction`, the
+> exist, 0 are hidden.** But because §1 wrote `choiceConsumesByte` as `by induction`, the
 > exclusion currently reclassifies **0 theorems** — it is **dead code**, documented as such
-> (same shape as `Codec.Nat.eq_irrel`'s classifier exemption). Its only observed trigger was
-> the spelling §1 no longer uses.
+> (same shape as `Codec.Nat.eq_irrel`'s classifier exemption). Its only observed trigger
+> was the spelling §1 no longer uses.
 >
 > ### `UX-5b` — a premise in the batch was FALSE, and it is now corrected
 >
@@ -96,37 +115,33 @@ Guidance for AI coding agents working in this repository.
 > empty list **in place** — is a member of the `choice` at every bound.
 > `not_manyUpTo_consumesByte` states it, and the consequence is larger than the bound:
 > **`decodeWholeOne`/`decodeWhole` are unreachable for `manyUpTo` at every `n`**; a
-> whole-input bounded repetition wants `count n p` or a run value. All three documents are
-> corrected in the working tree (`codec-manyupto-consumesbyte`).
+> whole-input bounded repetition wants `count n p` or a run value.
 >
-> **Two claims made _during_ this session that were WRONG** — recorded so they are not
-> re-derived from a stale summary:
+> **Two claims made _during_ an earlier session that were WRONG** — recorded so they are
+> not re-derived from a stale summary:
 >
-> 1. **"`omega` is broken for `<` on `Nat`." False.** `omega` is sound and works
->    (`example (n : Nat) : (0:Nat) < n + 1 := by omega` passes). The confusion came from
->    authoring **false** goals (`(0 : Nat) < n + 1 → False`) and reading the refusal as a
->    toolchain defect. **A tactic refusing a false goal is a tactic working.**
-> 2. **`manyUpTo_consumesByte_of_pos` was reported as "proved and compiling". It was never
->    in the tree** — lost in an edit, and described from scratch state. Worse, had it
->    landed it would have made the build derive `False`. **Verify a theorem exists with
->    `grep`, never from your memory of a scratch file.**
+> 1. **"`omega` is broken for `<` on `Nat`." False.** `omega` is sound and works. The
+>    confusion came from authoring **false** goals and reading the refusal as a toolchain
+>    defect. **A tactic refusing a false goal is a tactic working.**
+> 2. **A theorem reported as "proved and compiling" was never in the tree** — lost in an
+>    edit, described from scratch state. **Verify a theorem exists with `grep` or the
+>    build, never from your memory of a scratch file.**
 >
 > ### The landing order now
 >
-> | #   | change                        |       tasks | proofs? | gate constants    |
-> | --- | ----------------------------- | ----------: | ------- | ----------------- |
-> | 1   | `codec-consumer-surface`      | 33 (5 done) | **yes** | move              |
-> | 2   | `codec-manyupto-consumesbyte` |           4 | **yes** | move              |
-> | 3   | `gate-universe-closure`       |          21 | **yes** | move              |
-> | 4   | `paper-attribution-closure`   |          15 | no      | **must not move** |
-> | 5   | `performance-honesty`         |          22 | no      | must not move     |
-> | 6   | `codec-diagnostics-and-split` |          26 | **yes** | move              |
+> | #   | change                        |        tasks | proofs? | gate constants    |
+> | --- | ----------------------------- | -----------: | ------- | ----------------- |
+> | 1   | `codec-consumer-surface`      | 34 (24 done) | **yes** | move              |
+> | 2   | `codec-manyupto-consumesbyte` |           17 | **yes** | move              |
+> | 3   | `gate-universe-closure`       |           21 | **yes** | move              |
+> | 4   | `paper-attribution-closure`   |           15 | no      | **must not move** |
+> | 5   | `performance-honesty`         |           22 | no      | must not move     |
+> | 6   | `codec-diagnostics-and-split` |           26 | **yes** | move              |
 >
-> **The next session's first task, exactly: `codec-consumer-surface` task 2.1** — add
-> `decodeWholeOne_encodeWhole` to `Codec/Packed.lean`, the law `Bench.lean` checks at run
-> time, as a theorem. **Read `tasks.md` first**: §1's rows are ticked, and two of the
-> batch's own documents (the spec delta and D1) were corrected this session, so a stale
-> copy of either will mislead.
+> **The next session's first task, exactly: `codec-consumer-surface` task 6.1** — the
+> cross-repo move. **Read `tasks.md` first**: §2–§5's rows are ticked with the reasoning
+> each cost, and four of the batch's own documents were corrected across the last two
+> sessions, so a stale copy of any of them will mislead.
 >
 > **`codec-manyupto-consumesbyte` archives with `codec-consumer-surface`, and its
 > `tasks.md` §4 has the order** — both deltas ADD the same requirement, so archiving one
@@ -160,9 +175,11 @@ Guidance for AI coding agents working in this repository.
 >   `figBefore` had a vocabulary bug the mutation test caught: on a deleted figure it
 >   reached across a table to a neighbouring row's `**0**`. Requiring the marker to follow
 >   the `**N**` **exactly** is what makes "deleted" mean "not found".
-> - **`codec`'s `ConstantInfo` census asserts** `thmInfo 793`, `defnInfo 353` and the
->   `induct/ctor/rec/quot 8/14/8/0` split; `machinery` is four counters so a correct sum
->   cannot hide a wrong bucket.
+> - **`codec`'s `ConstantInfo` census asserts** the `thmInfo`/`defnInfo` counts and the
+>   `induct/ctor/rec/quot` split; `machinery` is four counters so a correct sum cannot hide
+>   a wrong bucket. **Do not quote its numbers from here** — they moved with every change
+>   since (`thmInfo` is `804` at 2026-12-03 and will move again in §6); the gate prints
+>   them, and the header arm fails on a stale figure.
 > - **`basen`'s gate grew the half it lacked**: the allowlist decomposition is asserted
 >   part-by-part (`49 + 11 = 60` + per-suffix sub-counts), the 7 block extras by cause
 >   (3 + 4), and the def table is **read** rather than transcribed.
@@ -175,8 +192,10 @@ Guidance for AI coding agents working in this repository.
 >   (`086cd9f`, `ed111d3`). `openspec/reviews/round-seven-ids.md` is now the record, and
 >   `checks.reviews` resolves **source** citations in both directions (rows marked `†`/`‡`
 >   are cited from `basen` or a commit message).
-> - **`basen`'s README now documents the numeral layer** (`toNat`/`ofNat`/`numeralText`/
->   `numeralIso`, the lax/strict fork, `isCanonical`'s backwards-reading name) and varint.
+> - **`basen`'s README documents the numeral layer** (`toNat`/`ofNat`/`readNumeral`/
+>   `readNumeralDigits`/`readNumeralNat`/`numeralIso`, the lax/strict/wire fork, and the
+>   three renames with their aliases) and varint. The old names `numeralText`/
+>   `isCanonical`/`isDigitsOnly` live on **only as aliases** (§5.2).
 >
 > ### Things this batch settled, so they are not re-litigated
 >
@@ -186,7 +205,9 @@ Guidance for AI coding agents working in this repository.
 >   the **field**, closing in `codec-consumer-surface` §6.
 > - **D2/D3 of `basen-consumer-surface` stay settled** — `RunThenTail` for the padded pair
 >   (codomain reason), and `isCanonical` meaning a _fixed point_, so `isCanonical 10 "007"`
->   is `false`. Both are in the archived ledger and in `README.md` `[S7]`.
+>   is `false`. Both are in the archived ledger and in `README.md` `[S7]`. **The predicate
+>   is now named `isReduced`** (§5.2); `isCanonical` is an alias, and the semantics did
+>   not change.
 > - **`Perm` on a `List` leaks `Classical.choice` under `decide`** — generic row in the
 >   `lean` skill §2b.
 >
@@ -951,18 +972,27 @@ previous defect_. A fix is a check, and a check is only as good as what enters i
 
 | Question                       | Authoritative file                                                                        |
 | ------------------------------ | ----------------------------------------------------------------------------------------- |
-| **What is the task right now** | whatever `openspec list --json` reports; **six open, `codec-consumer-surface` §2.3 next** |
+| **What is the task right now** | whatever `openspec list --json` reports; **six open, `codec-consumer-surface` §6.1 next** |
 | Open changes + task counts     | `nix develop --command openspec list --json`                                              |
 | Are the spec deltas sound      | `nix develop --command openspec validate --all`                                           |
 | Archived history               | `openspec/changes/archive/<date>-<name>/tasks.md` (e.g. `2026-11-05-lean-basen`)          |
 | Lessons (not direction)        | `openspec/lean-notes.md`                                                                  |
 
-**Six changes are open as of 2026-12-01** — read `openspec list --json` for the task
+**Six changes are open as of 2026-12-03** — read `openspec list --json` for the task
 counts, which move every session and are not restated here. `openspec validate --all` is
 **17 passed, 0 failed**. They are the remaining remediation batch for the 2026-11-27
 audit, and the top of this file carries the landing order and the exact next task
-(`codec-consumer-surface` 2.3). `openspec/reviews/BATCH.md` has the plan;
+(`codec-consumer-surface` 6.1). `openspec/reviews/BATCH.md` has the plan;
 `openspec/reviews/VERIFICATION.md` has what was measured and what was refuted.
+
+**`codec-consumer-surface` is 24/34, not archived**: §1–§5 landed across the last two
+sessions (`codec` `451 = 382 + 69`/defs `144`; `basen` `768 = 714 + 54`/defs `190`), §6
+(the `UX-9` cross-repo move) and §7 (integration, glue re-count, sync) are open. **Three
+plan statements were measured FALSE and corrected in place** (§2.3's `Unambiguous`
+hypothesis, §2.5's claim that the counterexample fails `Rel_of_encodeWhole`, §4.3's
+`"010"` witness), plus one _class_ of defect — a footprint guessed from the goal's shape
+— three times. Read tasks.md §2–§5 before touching a neighbouring task: the pattern is
+that the _hypothesis_ or _the law itself_ was wrong, never the tactics.
 
 **The batch's first change landed: `docs-truth-closure` archived 2026-11-29** (17/17) as
 `openspec/changes/archive/2026-11-29-docs-truth-closure/`. It made each `Axioms.lean`
@@ -993,7 +1023,8 @@ every operation count zero. At sync the scenario diff was re-run on the live spe
 scenarios. Post-merge `spec/basen` is 19 requirements / 75 scenarios and the spec diff is
 **120 insertions, 0 deletions**. What it landed: five `Run` values, the padded pair's
 `RunThenTail` with both equality laws `intro n s; rfl`, two asserted enumerations plus a
-cross-list law, and the strict numeral reader (`isCanonical`/`isDigitsOnly`/`numeralText`)
+cross-list law, and the strict numeral reader (today `isReduced`/`isNumeralSpelling`/
+`readNumeral` — renamed in `codec-consumer-surface` §5.2, the old names kept as aliases)
 with its `some`-form contract. `codec` was untouched — 15 jobs before and after.
 
 `codec-decodeone-completeness` **archived 2026-11-24** (18/18) as

@@ -200,7 +200,7 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       traps a first reader hits: `ConsumesByte` is donated by every combinator except
       `optional`/`manyUpTo` (which have `¬` theorems), and the `decodeFullArray`/
       `decodeOne` pair are not the entry point. `Codec.Packed` joins the module list.
-- [ ] 3.4 Pin 3.1 and re-derive the constants. Verify: green.
+- [x] 3.4 Pin 3.1 and re-derive the constants. Verify: green.
       **Landed with 3.1**, since a public theorem cannot land unpinned. Gate
       **`451 = 382 + 69`**, defs **`144 = 119 + 25`** (the def count moves: `ofPartial`
       is a new public `def`, mentioned by its three laws), `thmInfo` 804, census
@@ -224,7 +224,7 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       thing the next reader will want at the declaration rather than in a change log.
 - [x] 4.2 Add `readNumeralDigits b hi ds` — 1..`hi` digits, alphabet-only, no
       canonicality rule — with the `some`-form contract. Verify: `readNumeralDigits 16 4
-  "0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
+"0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
       **Landed, all three witnesses measured** (`#eval`, not recalled), plus the empties:
       `… 10 3 "" = none` (a numeral needs a digit) and `… 10 0 "1" = none` (over the count
       bound). The contract `readNumeralDigits_spec` is the `some`-form and needs no
@@ -235,7 +235,7 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       `"010"` rejects on canonicality.
       **Landed; the third witness was WRONG in this task and is corrected by
       measurement.** `"010"` does **not** reject: `readNumeralNat 10 3 255 "010" = some
-  10`. Canonicality is `numeralText`'s rule, not this reader's — and the task's own
+10`. Canonicality is `numeralText`'s rule, not this reader's — and the task's own
       D3 says so ("no canonicality rule"), so the task contradicted itself and the code
       follows D3. `"255"` is `some 255` and `"256"` is `none` (bound), both measured.
       The contract `readNumeralNat_spec` puts the bound **in the statement** (`v ≤ n`
@@ -340,6 +340,18 @@ in the library states or supplies.
       normaliser) with re-export from `basen`, so `basen`'s imports are unchanged. Verify:
       both repos build; `upperBytes`'s laws still hold where they were; `[propext,
 Quot.sound]`-only.
+      **Pre-flight, measured at the start of this task (do not re-discover):** the defs
+      are `../lean-basen/BaseN/Common.lean:801-805`, the laws 809-845, the
+      `Normalizer` instance at the file's end, and the whole block sits under a `/-!`
+      section whose prose states the `basen`-keeps-it rationale — **that prose moves with
+      the code**. The move reverses `basen-uppercase-prepass`'s archived D1 (_"Revisit
+      when a second one appears"_); `UX-9` is the second instance, and `design.md` D7 now
+      records the bridge in both directions. **Annotate the archived D1 and its
+      `tasks.md` §6.5 with the pointer in the same commit as §6.1**, or the two will read
+      as contradictory. `basen`'s `BaseN.lean` already imports `Codec`, so the re-export
+      is an alias and every `BaseN.Common.upperByte` reference keeps working — but
+      `basen`'s definition-coverage arm refuses a public `def` no law mentions (§5.2 hit
+      it with three aliases), so budget for one `rfl` law or an allowlist entry.
 - [ ] 6.2 Add the fixed-width `Normalizer (Bytes n) (map upperByte)` and state
       `Normal.lean`'s **per-field** use in "What this layer does NOT do" — the mixed
       grammar as the worked example (a hex group normalised, a hostname leg not). Verify:
