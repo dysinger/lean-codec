@@ -107,14 +107,31 @@ function.
   Collapsing a whitespace run does **not**: three blanks to one is not a
   `Bytes n → Bytes n` map, and that variation needs a different carrier rather than
   a different normalizer. It is deliberately out of this layer's scope.
-- **It stops at the whole carrier.** `decodeNormal` takes a `Normalizer S norm` and an
-  `Iso α (Normal S norm)` over the **whole input** `S`. It therefore applies to a buffer,
-  not to a **suffix** of one, and a **mixed** grammar — a case-insensitive hex group
-  beside a case-sensitive literal — is the case it does not reach. That grammar case is
-  the one `basen-uppercase-prepass` grew a hand-rolled byte map for; `Iso.fieldNormal`
-  below is the answer, taking the quotient **per field** at the field's own fixed width.
-  Before that constructor existed, this bullet was the whole answer and it read as a
-  scope note rather than as a gap (`UX-9`, `openspec/reviews/UX-9-DECISION.md`).
+- **A mixed grammar is normalised at the field, not at the buffer.** `decodeNormal`
+  takes a `Normalizer S norm` and an `Iso α (Normal S norm)` over the **whole input**
+  `S`, so it applies to a buffer and not to a **suffix** of one. Consider the grammar a
+  hostname meets — a **hex group** beside a **case-sensitive leg**:
+
+  ```
+  addr := hexgroup "<" label      -- hexgroup: [0-9a-f]×2, case is NOT data
+                                  -- label   : [A-Z][a-z]*,  case IS data
+  ```
+
+  `"6F<Ab"` and `"6f<Ab"` must decode alike (both name the byte `0x6F` followed by
+  `"Ab"`), while the label's case is **data** — `"ab"` and `"AB"` are different
+  hostnames. A `Normalizer` at the buffer folds the label too: measured, it rewrites
+  the bytes of the case-sensitive leg, `[0x61, 0x62]` becoming `[0x41, 0x42]`. That is
+  precisely the defect `UX-9` names, and it is why `basen-uppercase-prepass` grew a
+  hand-rolled byte map at its boundary rather than reaching for `decodeNormal`.
+
+  The answer is the quotient **per field**, at the field's own **fixed width**: the hex
+  group is read through `Iso.fieldNormal` over `Normal (Bytes 2) upperBytes` (the
+  case-fold `Normalizer` in this module), and the label is read with `satisfy` directly,
+  with no normaliser at all. The length is unchanged by construction, which is the `Bytes
+  n → Bytes n` case this layer already calls sound, so no separate length obligation
+  arises. **The layer's scope statement is therefore "whole carrier, deliberate", not
+  "whole carrier only"**: a consumer that needs the field case has a constructor for it
+  (`openspec/reviews/UX-9-DECISION.md`; `codec-consumer-surface` §6).
 - **It carries one concrete byte map and no format.** `[S3]` says core ships no concrete
   format, and `upperByte` below is not a violation of it — it is a **byte map**: it knows
   that `a`–`z` fold to `A`–`Z` and nothing about base 16, base 32 or any grammar that
@@ -329,9 +346,16 @@ theorem upperBytes_idem {n : Nat} (s : Bytes n) :
   funext i
   exact upperByte_idem (s i)
 
-/-- The `Normalizer` instance: the case fold, with its idempotence. Declared a
-`theorem` because `Normalizer` has one `Prop` field, so the structure is a `Prop`
-(`basen` declared it the same way, and this name is the one it re-exports). -/
+/-- **The fixed-width case-fold `Normalizer`** — `Bytes n → Bytes n`, so the quotient
+is well formed without a separate length obligation (the instantiation this module's
+"What this layer does NOT do" calls sound). This is the normaliser a **field** of a
+mixed grammar uses, through `Iso.fieldNormal`: the mixed-grammar worked example is in
+this module's header, where a hex group is normalised and a case-sensitive leg is not.
+
+`idem` is `upperBytes_idem`, which is `upperByte_idem` pointwise — the fold's own
+idempotence, not a restatement about `Bytes`. Declared a `theorem` because `Normalizer`
+has one `Prop` field, so the structure is a `Prop` (`basen` declared it the same way,
+and this name is the one it re-exports). -/
 theorem upperNormalizer {n : Nat} : Normalizer (Bytes n) upperBytes where
   idem := upperBytes_idem
 
