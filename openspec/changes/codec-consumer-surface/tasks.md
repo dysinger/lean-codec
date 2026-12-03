@@ -224,7 +224,7 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       thing the next reader will want at the declaration rather than in a change log.
 - [x] 4.2 Add `readNumeralDigits b hi ds` — 1..`hi` digits, alphabet-only, no
       canonicality rule — with the `some`-form contract. Verify: `readNumeralDigits 16 4
-    "0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
+  "0007" = some 7`; `… 10 1 "0" = some 0`; `… 10 3 "256" = some 256` (no value bound).
       **Landed, all three witnesses measured** (`#eval`, not recalled), plus the empties:
       `… 10 3 "" = none` (a numeral needs a digit) and `… 10 0 "1" = none` (over the count
       bound). The contract `readNumeralDigits_spec` is the `some`-form and needs no
@@ -235,15 +235,21 @@ Rel d x s`, the `relRepeat_singleton` rung read through `decodeRepeat_spec`) and
       `"010"` rejects on canonicality.
       **Landed; the third witness was WRONG in this task and is corrected by
       measurement.** `"010"` does **not** reject: `readNumeralNat 10 3 255 "010" = some
-    10`. Canonicality is `numeralText`'s rule, not this reader's — and the task's own
+  10`. Canonicality is `numeralText`'s rule, not this reader's — and the task's own
       D3 says so ("no canonicality rule"), so the task contradicted itself and the code
       follows D3. `"255"` is `some 255` and `"256"` is `none` (bound), both measured.
       The contract `readNumeralNat_spec` puts the bound **in the statement** (`v ≤ n`
       on the right, `Nat.lt_succ_of_le` on the left) rather than in a comment.
-- [ ] 4.4 Restate `numeralText` as `readNumeralDigits` filtered by `isReduced` (or the
+- [x] 4.4 Restate `numeralText` as `readNumeralDigits` filtered by `isReduced` (or the
       renamed predicate, §5), keeping its laws. Verify: all existing `numeralText` laws
       still hold under the restatement; the `some`-form contract is unchanged.
-      **NOT LANDED — deferred to §5, and the reason is §5's own ordering.** §5.2 renames
+      **Landed with §5** (`2569334`), which is where the predicate it filters by gets its
+      final name. `readNumeral b ds` is now `readNumeralDigits b ds.length ds` behind
+      `isReduced` plus blank-freedom; `readNumeral_spec` keeps its shape and all four of
+      its laws (leading zero, canonical, leading blank, nil) still pass. The wire-reader
+      section had to **move above** `readNumeral` for this, since the strict reader is now
+      its sub-case.
+      **Originally recorded as deferred, and the reason it could not be one:** §5.2 renames
       `isCanonical → isReduced` and `numeralText → readNumeral` with aliases; restating
       the body first would mean restating it twice, and the rename is the change that
       decides what the filter is _called_. `numeralText` is therefore unchanged in this
@@ -279,17 +285,46 @@ right-looking pair is right _most_ of the time.
 
 ## 5. `basen`: the leaf-law theorems, and the names
 
-- [ ] 5.1 Add `isDigitsOnly_ofNat` and `eq_ofNat_of_toNat` to `RadixCodec.lean` — the two
+- [x] 5.1 Add `isDigitsOnly_ofNat` and `eq_ofNat_of_toNat` to `RadixCodec.lean` — the two
       theorems that make a numeral `Iso.law` provable. Verify: `[propext, Quot.sound]`-only;
       write the consumer's `Iso.law` in `scratch/` and confirm it closes **using only
       library theorems**.
-- [ ] 5.2 Rename `isCanonical` → `isReduced`, `isDigitsOnly` → `isNumeralSpelling`,
+      **Landed** (`../lean-basen` `6d1b8b4`): `isDigitsOnly_ofNat` (from
+      `trimFor_ofNat` + `ofNat_isBlank_false`, via the `List.any`-based blank test, so no
+      `Classical.choice`), and `eq_ofNat_of_toNat` (from `fixed_eq_ofNat`, restated at the
+      predicate a consumer uses). Both `[propext, Quot.sound]`-only, measured.
+      Verified by `../lean-basen/scratch/s51-leaf.lean` — a hex-digit leaf whose whole
+      `Iso.law` is `rw [hexVal_some h]` / `rw [← Option.some.inj h]; exact hexVal_ofNat x`,
+      and `#print axioms hexIso` is `[propext, Quot.sound]`.
+- [x] 5.2 Rename `isCanonical` → `isReduced`, `isDigitsOnly` → `isNumeralSpelling`,
       `numeralText` → `readNumeral`, each with the old name kept as a `def` alias. Verify:
       the alias resolves; no existing law changes statement; `#check @isCanonical` still
       works.
-- [ ] 5.3 Record the aliases' removal condition in the docstring (the first `basen` rev no
+      **Landed** (`2569334`). Statements checked by diffing the pre-rename copy's
+      declaration and statement lines against the tree: the only differences are the three
+      `def` lines, the predicate names inside two `↔` statements, and the new aliases.
+      `#check @isCanonical` / `@isDigitsOnly` / `@numeralText` all resolve and agree with
+      their new names on `"007"` (`false`/`false`/`none`).
+      **A fourth declaration was needed:** the three aliases would have been mentioned by
+      no law, and the definition-coverage check refused them. Three `rfl` laws name them
+      (`isCanonical_eq_isReduced`, `isDigitsOnly_eq_isNumeralSpelling`,
+      `numeralText_eq_readNumeral`), which also gives a migrating consumer something to
+      rewrite with. Each measured `[propext, Quot.sound]` — **not** the `[propext]` a first
+      draft guessed from the `rfl` body; the stated-footprint arm caught it. That is the
+      third guessed footprint in this change (§3.1 and §4 twice before it).
+- [x] 5.3 Record the aliases' removal condition in the docstring (the first `basen` rev no
       consumer pins). Verify: the condition is stated, not "eventually".
-- [ ] 5.4 Pin 5.1 and re-derive. Verify: green; the def count moves and is asserted.
+      **Landed** in the aliases' section header and in `../lean-basen/README.md`'s renames
+      table: removed at the first `basen` revision no consumer pins — once `lean-ip` and
+      `lean-text`'s `flake.lock` name a `basen` rev at or after this change — and the check
+      is named (`git -C ../lean-ip log -1 -- flake.lock`), so it is a condition rather than
+      a date.
+- [x] 5.4 Pin 5.1 and re-derive. Verify: green; the def count moves and is asserted.
+      **Landed.** `basen` gate **`768 = 714 + 54`** (was `765 = 711 + 54`), defs
+      **`190 = 172 + 18`** (was `187 = 169 + 18`: three alias `def`s, all mentioned), pins
+      **717 = 714 BaseN + 3 Codec**, `#print axioms` blocks **721** against 714
+      `gatedNames`, distribution `573 + 92 + 49 = 714`, 52 claim sites. `lake build` green
+      at 58 jobs.
 
 ## 6. A sub-field that is case-insensitive (UX-9, decided by measurement)
 
