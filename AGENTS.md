@@ -11,7 +11,7 @@ Guidance for AI coding agents working in this repository.
 > |                         |                                                                                                                  |
 > | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
 > | **open changes**        | **six** — `openspec list --json` is authoritative                                                                |
-> | **landed this session** | `codec-consumer-surface` **§2 (2.3–2.6), §3 (3.1–3.4), §4 (4.1–4.6), §5 (5.1–5.4)** — 24/34 tasks total          |
+> | **landed this session** | `codec-consumer-surface` **§2 (2.3–2.6), §3 (3.1–3.4), §4 (4.1–4.6), §5 (5.1–5.4)** — 25/34 tasks total          |
 > | **validate**            | `openspec validate --all` **17 passed, 0 failed**                                                                |
 > | **next action**         | **`/opsx-apply codec-consumer-surface`**, starting at **task 6.1**                                               |
 > | **the gate**            | `codec` **`451 = 382 + 69`**, defs **`144 = 119 + 25`**; `basen` **`768 = 714 + 54`**, defs **`190 = 172 + 18`** |
@@ -131,7 +131,7 @@ n s = some [x]`). Two rewrites: the `Array` goal is `decodeWholeBytes`'s own bod
 >
 > | #   | change                        |        tasks | proofs? | gate constants    |
 > | --- | ----------------------------- | -----------: | ------- | ----------------- |
-> | 1   | `codec-consumer-surface`      | 34 (24 done) | **yes** | move              |
+> | 1   | `codec-consumer-surface`      | 34 (25 done) | **yes** | move              |
 > | 2   | `codec-manyupto-consumesbyte` |           17 | **yes** | move              |
 > | 3   | `gate-universe-closure`       |           21 | **yes** | move              |
 > | 4   | `paper-attribution-closure`   |           15 | no      | **must not move** |
@@ -985,7 +985,7 @@ audit, and the top of this file carries the landing order and the exact next tas
 (`codec-consumer-surface` 6.1). `openspec/reviews/BATCH.md` has the plan;
 `openspec/reviews/VERIFICATION.md` has what was measured and what was refuted.
 
-**`codec-consumer-surface` is 24/34, not archived**: §1–§5 landed across the last two
+**`codec-consumer-surface` is 25/34, not archived**: §1–§5 landed across the last two
 sessions (`codec` `451 = 382 + 69`/defs `144`; `basen` `768 = 714 + 54`/defs `190`), §6
 (the `UX-9` cross-repo move) and §7 (integration, glue re-count, sync) are open. **Three
 plan statements were measured FALSE and corrected in place** (§2.3's `Unambiguous`
