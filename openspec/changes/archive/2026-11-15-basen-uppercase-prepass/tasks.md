@@ -91,6 +91,18 @@ Base64.decodeFullB64 "twfu"      → some (a DIFFERENT value)
       no concrete format (`[S3]`). What `codec` supplies is the mechanism
       (`Normalizer`/`decodeNormal`), which both bases now use rather than re-derive.
 
+      **SUPERSEDED 2026-12-03 by `codec-consumer-surface` §6.1.** The move this task
+      recorded as unnecessary has happened, and it is the revisit D1 scheduled rather
+      than a contradiction of it: `UX-9` — a hex group inside a mixed grammar — is the
+      second instance, and a field-level normaliser is unreachable from `codec` while the
+      fold lives in `basen`. `upperByte`/`upperBytes`/`upperNormalizer` are now
+      `Codec.Normal`'s and `BaseN.Common` re-exports them, so `basen`'s imports and this
+      package's references did not change and **no pin bump was needed for that reason**
+      (the pin moves only because `codec` gained the definition). The `[S3]` reading is
+      refined rather than abandoned: the fold is a byte map, not a format, and the
+      base-64 exclusion — a judgement about an alphabet — stays in `basen`. See
+      `openspec/changes/codec-consumer-surface/design.md` D7.
+
 ## 7. Measured outcome to record when closed
 
 - [x] 7.1 Record the net theorem delta (expected ≈ −24 +8) and the line delta, and

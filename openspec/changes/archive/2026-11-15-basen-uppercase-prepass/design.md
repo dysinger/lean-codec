@@ -71,7 +71,22 @@ soundness is an alphabet property, not a property of the fold.** See D2.
 
 ### D1 — The pre-pass lives in `basen`, instantiating `codec`'s mechanism
 
-**Decision:** `upperByte`/`upperBytes`/`upperNormalizer` go in `BaseN/Common.lean`.
+> **SUPERSEDED 2026-12-03, by `codec-consumer-surface` §6.1 — this is the revisit D1
+> itself scheduled, not a reversal of its reasoning.** The rider below ("Revisit when a
+> second one appears") fired: `UX-9` is a hex group **inside a mixed grammar**, where the
+> case-insensitive thing is a **field**, and `Codec.decodeNormal` normalises a whole `S`
+> so it cannot reach a suffix. A `codec` consumer therefore needs the byte map at a
+> field's own type and cannot reach a `basen`-internal function at all. `upperByte`,
+> `upperBytes` and `upperNormalizer` now live in `Codec/Normal.lean` and `basen`
+> **re-exports** them, so every reference in this package is unchanged. D1's lesson — do
+> not promote an abstraction on one instance — is unharmed; this is instance two. The
+> `[S3]` answer is also unchanged in kind: `upperByte` is a **byte map**, not a format
+> (`Codec/Normal.lean`'s header now says so). The base-64 exclusion stays here, because
+> it is a fact about an alphabet `codec` does not know. See
+> `openspec/changes/codec-consumer-surface/design.md` D7.
+
+**Decision (as landed in 2026-11-15; see the note above for its current state):**
+`upperByte`/`upperBytes`/`upperNormalizer` go in `BaseN/Common.lean`.
 `codec` is not touched.
 
 **Why not `codec`.** `upperBytes` is a _concrete alphabet operation_ — it knows that
