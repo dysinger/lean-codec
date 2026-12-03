@@ -336,7 +336,7 @@ codec yields the raw byte as a _value_, which the strict codec cannot encode —
 The right tool is `Normal` at the **field**, which `[D4]` already licenses and which nothing
 in the library states or supplies.
 
-- [ ] 6.1 Move `upperByte`/`upperBytes` from `basen` to `codec` (a `codec`-level byte-wise
+- [x] 6.1 Move `upperByte`/`upperBytes` from `basen` to `codec` (a `codec`-level byte-wise
       normaliser) with re-export from `basen`, so `basen`'s imports are unchanged. Verify:
       both repos build; `upperBytes`'s laws still hold where they were; `[propext,
 Quot.sound]`-only.
@@ -352,26 +352,110 @@ Quot.sound]`-only.
       is an alias and every `BaseN.Common.upperByte` reference keeps working — but
       `basen`'s definition-coverage arm refuses a public `def` no law mentions (§5.2 hit
       it with three aliases), so budget for one `rfl` law or an allowlist entry.
-- [ ] 6.2 Add the fixed-width `Normalizer (Bytes n) (map upperByte)` and state
+      **Landed** (`lean-codec` `13e1ca3`, `1be3be2`; `lean-basen` `ddbf935`). The six
+      defs/laws now live in `Codec/Normal.lean` — the module that owns `Normalizer` — and
+      `BaseN/Common.lean` **re-exports** them, so every `BaseN` reference and `basen`'s
+      `upperNormalizer` instance are unchanged. Measurements the next reader needs: - `Codec/Normal.lean` had to **gain `import Codec.Codec`**: it imported only
+      `Codec.Iso`, and `Iso.lean` imports nothing, so `Bytes` was not in scope. `Bytes`
+      is `Codec.Codec`'s, and the import is not a cycle (`Codec.Codec` imports `Iso`). - `upperNormalizer` is a **`theorem`**, not a `def`: `Normalizer` has one `Prop`
+      field, so the structure is a `Prop`, and `linter.defProp` (active under
+      `warningAsError`) rejects a `def`. `basen` had declared it `theorem` for the same
+      reason, so the re-export is name-and-kind compatible. - Footprints measured one at a time: `upperByte_eq_self_of_not_lower` is
+      **axiom-free**; `upperByte_toNat`/`_lower`/`_idem`, `upperBytes_idem`,
+      `upperNormalizer` are `[propext, Quot.sound]`. - `basen`'s one new `rfl` law `upperNormalizer_eq_codec` was **first written
+      axiom-free from the goal's shape and measures `[propext, Quot.sound]`** — the
+      gate's stated-footprint arm named it. That is the _fourth_ footprint this change
+      has guessed from inspection; the arm exists because it is the most tempting of
+      the false-sentence classes, and it fired again. - `codec` gate `451 = 382 + 69`/defs `144 = 119 + 25` → **`457 = 388 + 69`/defs
+      `146 = 121 + 25`** (thmInfo 812, defnInfo 357). `basen` `768 = 714 + 54`/defs
+      `190 = 172 + 18` → **`763 = 709 + 54`/defs `188 = 170 + 18`**, pins
+      **`712 = 709 + 3`**, `#print axioms` blocks **716** (`709 + 3 Codec + 4 eq_def`),
+      distribution **`569 + 92 + 48 = 709`**. The six laws **leave** `basen`'s theorem
+      universe with their defs — a re-export is not a `BaseN` theorem — so their pins
+      moved to `codec` rather than being re-pointed. The distribution was then corrected
+      **from the arm's measurement, not from arithmetic**: `569 + 92 + 48`, where a
+      hand-derived `568 + 92 + 49` was wrong in both cells. - Deletion probes **both sides**: dropping `Codec.upperByte_idem` (or
+      `upperNormalizer_eq_codec`) from `gatedNames` fails the build naming it three
+      ways — not-pinned, in-NEITHER, and the header row. - The archived `basen-uppercase-prepass` D1 and its `tasks.md` §6.5 carry the
+      SUPERSEDED pointer (`lean-codec` `1be3be2`), so the two do not read as
+      contradictory.
+- [x] 6.2 Add the fixed-width `Normalizer (Bytes n) (map upperByte)` and state
       `Normal.lean`'s **per-field** use in "What this layer does NOT do" — the mixed
       grammar as the worked example (a hex group normalised, a hostname leg not). Verify:
       the docstring names the grammar case, and the normaliser's `idem` is proved from
       `upperByte`'s.
-- [ ] 6.3 Add `Iso.fieldNormal` — "this **fixed-width** field is read modulo `norm`", for a
+      **Landed** (`d131c5a`, docstrings only, no gate movement). The worked example is a
+      hex group (`[0-9a-f]×2`, case not data) beside a case-sensitive label, and the claim
+      is **measured**: a buffer normaliser rewrites the label's bytes,
+      `[0x61,0x62]` → `[0x41,0x42]`, which is UX-9's defect exactly. A first draft of
+      that sentence said `"Ab"` and `"ab"` "must stay different", which is true of the
+      grammar but **not** something a fold shows — both fold to `"AB"`. The measurable
+      statement is that the fold _changes_ the leg, and that is what the prose now says.
+      `upperNormalizer` is the fixed-width instance and its `idem` is `upperBytes_idem` =
+      `upperByte_idem` pointwise.
+- [x] 6.3 Add `Iso.fieldNormal` — "this **fixed-width** field is read modulo `norm`", for a
       `Bytes k` field where length preservation is by construction (the case `Normal.lean`
       already calls sound). Verify: a consumer writes the case-insensitive hex-digit
       `Iso` with it in `scratch/` and its `law` closes; `[propext, Quot.sound]`-only.
-- [ ] 6.4 Add `Codec.mapInput` **beside** it, scoped and documented to the whole-language
+      **Landed** (`4dd478c`). `Iso.fieldNormal (i : Iso α (Bytes k)) (hfix) :
+    Iso α (Normal (Bytes k) norm)`, where **`hfix` is the encoder's normal-form
+      obligation**, not a `Normalizer`. That is measured, not chosen: `idem` gives
+      `norm (norm s) = norm s`, which does **not** make `apply` land on a fixed point, so
+      the `apply` half of the law is unprovable from it — the `Normalizer`-only form
+      leaves `i.unapply (norm s) = some a` open for a plain `s`. `hfix` is the same
+      per-codec obligation `decodeNormal_encode` carries. Two laws name the `def` (the
+      coverage arm refuses one no theorem mentions): `fieldNormal_unapply` (no second
+      inverse) and **`fieldNormal_apply_canonical`** (`apply` lands only on canonical
+      spellings). The second was first written as `(i.law a s).1 h` and the **projection
+      arm rejected it** — correctly, a bare projection is not a law; restated with real
+      content it passes. `[propext]`-only. The verify probe is
+      **`scratch/s63-fieldNormal.lean`**, not the hex-digit consumer: it composes
+      `fieldNormal` with `upperBytes` via `Iso.subset` (`upperField`) and measures that
+      `'a'` and `'A'` reach the **same** normal form. **The full hex-digit consumer probe
+      is deferred to §7.3**, where the `hexdig`-in-a-mixed-grammar artifact lives — writing
+      it twice is wasted work, and the owner chose that (option 2).
+
+      Two traps this task re-hit, both already in `AGENTS.md`:
+      - an **inline `by omega` in a dependent `Fin` proof position leaks
+        `Classical.choice`**; naming the bound as its own lemma fixes it. Measured while
+        building the (later-abandoned) hex-digit consumer.
+      - **a `#print axioms` that reads green can be a stale `.olean` replay.** Several
+        intermediate probes reported `[propext]` on proofs that did **not** compile. The
+        check that settled it was re-running with the error lines visible, not the axioms
+        line alone.
+
+- [x] 6.4 Add `Codec.mapInput` **beside** it, scoped and documented to the whole-language
       case only: "this changes the accepted **value** set — for a sub-field use
       `Iso.fieldNormal`". Verify: the measurement in UX-9-DECISION.md is stated in its
       docstring, so the FACTS-2 distinction is a fact at the declaration, not a
       preference in a report.
-- [ ] 6.5 Pin 6.1–6.4 and re-derive. Verify: green; both repos' counts asserted.
+      **Landed** (`26f875c`). `Codec.mapInput f hf` pre-composes `f` with every `satisfy`
+      guard. UX-9's FACT 2 is now **a theorem, not a sentence**: `mapInput_widens` takes
+      `foldAtoA` (`'a'`→`'A'`) and a guard accepting only `'A'`, and proves the bare
+      `satisfy` **refuses** `0x61` while the lifted one **accepts** it, yielding `0x61` as
+      the value. UX-9's FACT 3 (it normalises every branch) is stated in the docstring as
+      the reason the field-level `Iso.fieldNormal` is the tool instead. Laws: `mapInput`
+      and `foldAtoA` axiom-free, `foldAtoA_idem`/`Rel_mapInput_satisfy`/`mapInput_widens`
+      `[propext]`. `mapInput_iso` (acts on `satisfy` only) is axiom-free.
+- [x] 6.5 Pin 6.1–6.4 and re-derive. Verify: green; both repos' counts asserted.
+      **Done.** `codec` **`463 = 394 + 69`**, defs **`149 = 124 + 25`**, thmInfo **819**,
+      defnInfo **365**, README's gate block regenerated. `basen` **unchanged** at
+      `763 = 709 + 54` / defs `188 = 170 + 18` — §6 added nothing to `basen` beyond §6.1's
+      re-export, and `basen` builds green against the new `codec` (58 jobs). Every new
+      `codec` declaration was pinned in its own commit; deletion probes run per commit
+      (`upperByte_idem`, `Iso.fieldNormal_apply_canonical`, `mapInput_widens` — each fails
+      the build naming it). `openspec validate --all`: **17 passed, 0 failed**.
+      **§6 total: `codec` `451 → 463` (+12 theorems, +5 defs).**
 
 ## 7. Integration
 
-- [ ] 7.1 Full recipe in both repos. Verify: `lake build` green in each with the gate lines
+- [x] 7.1 Full recipe in both repos. Verify: `lake build` green in each with the gate lines
       quoted; `openspec validate --all`; `nix build .#checks.aarch64-darwin.formatting`.
+      **Done at the end of §6.** `codec` `lake build` green (27 jobs), `basen` green (58
+      jobs) against the bumped `codec`; `openspec validate --all` **17 passed, 0 failed**;
+      `nix build .#checks.aarch64-darwin.formatting` **green**. Full `nix build
+    .#checks…lean` (the sandboxed build) is **not run** this session — it is a long
+      detached build and the dev-loop `lake build` covers the same gate lines.
 - [ ] 7.2 Re-write the `lean-ip` probes from `openspec/reviews/api-consumer-fit.md`'s
       appendix against the new surface and **count the glue again**. Verify: the glue is
       near zero, and the number is recorded here. If it is not, the change is not done.
