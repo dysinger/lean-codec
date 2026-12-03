@@ -40,8 +40,8 @@ counted. That sentence was false. What is now true, and asserted by the
 
 | `ConstantInfo` constructor | in the universe? | count today |
 | --- | --- | --- |
-| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **804** counted, **451** in the universe |
-| `defnInfo` | **yes** — the mention proxy | 355 |
+| `thmInfo` | **yes**, but only the **public surface** of it — see the two numbers below | **812** counted, **457** in the universe |
+| `defnInfo` | **yes** — the mention proxy | 357 |
 | `opaqueInfo` | **NO, and that is a hole** — printed, so a non-zero count is loud | **0** |
 | `axiomInfo` | **NO, and that is a hole** — printed | **0** |
 | `inductInfo` / `ctorInfo` / `recInfo` / `quotInfo` | no — types and compiler machinery, no body to check | 8 / 14 / 8 / 0 |
@@ -142,11 +142,11 @@ failure mode. **It is not soundness.**
 
 ## Current state
 
-**451** public theorems are covered, by a partition with no third route:
+**457** public theorems are covered, by a partition with no third route:
 
 | side | count | what it is |
 | --- | --- | --- |
-| gated (`gatedNames`) | **382** | footprint pinned by `#print axioms` |
+| gated (`gatedNames`) | **388** | footprint pinned by `#print axioms` |
 | allowlisted (`generatedAuxAllowlist`) | **69** | not a law; reason recorded in place |
 | un-gated and unlisted | **0** | a build failure, by construction |
 
@@ -157,12 +157,12 @@ Gated footprint distribution — **generated** from the same `collectAxioms` res
 
 | footprint | count |
 | --- | --- |
-| `[propext, Quot.sound]` | 243 |
+| `[propext, Quot.sound]` | 248 |
 | `[propext]` | 101 |
 | `[Quot.sound]` | 7 |
-| axiom-free | 31 |
+| axiom-free | 32 |
 | anything else | 0 |
-| **total** | **382** |
+| **total** | **388** |
 
 `[propext, Classical.choice, Quot.sound]` rows: **0** — every gated law is
 inside the discipline.
@@ -172,8 +172,8 @@ Definitions, by the third check:
 
 | side | count | what it is |
 | --- | --- | --- |
-| public `def`s (after dropping compiler machinery) | **144** | the universe |
-| named by a gated theorem's type | **119** | *mentioned* — the proxy's whole measurement (a mention, not a strength claim) |
+| public `def`s (after dropping compiler machinery) | **146** | the universe |
+| named by a gated theorem's type | **121** | *mentioned* — the proxy's whole measurement (a mention, not a strength claim) |
 | `definitionSurfaceAllowlist` | **25** | no law; reason recorded in place |
 | silent | **0** | a build failure, by construction |
 
@@ -1594,6 +1594,12 @@ def gatedNames : List Lean.Name := [
   ,`Codec.uniqSeq_not_congruent
   ,`Codec.uniqSeq_not_relAligned
   ,`Codec.uniqSeq_unambiguous_not_congruent
+  ,`Codec.upperByte_eq_self_of_not_lower
+  ,`Codec.upperByte_idem
+  ,`Codec.upperByte_lower
+  ,`Codec.upperByte_toNat
+  ,`Codec.upperBytes_idem
+  ,`Codec.upperNormalizer
   ,`Iso.bind_eq_some
   ,`Iso.counterMeasureDecreases
   ,`Iso.counterMeasureDecreasesR
@@ -2000,15 +2006,15 @@ run_cmd do
   let gated := gatedNames.length
   let allow := CodecAxioms.generatedAuxAllowlist.size
   -- Lockstep with "Current state" above.
-  let expectedPub := 451
+  let expectedPub := 457
   -- 345 / 82: `codec-audit-round-nine` §6.4 promoted `Codec.findFrom.induct` into the
   -- gated set, and the round's own review added `Codec.alt_not_functional` and
   -- `Codec.functional_pure` (the two halves of "`Functional` is satisfiable and not a
   -- congruence for `alt`").
-  let expectedGated := 382
+  let expectedGated := 388
   let expectedAllow := 69
-  let expectedDefs := 144
-  let expectedMentioned := 119
+  let expectedDefs := 146
+  let expectedMentioned := 121
   let expectedDefAllow := 25
   let mut bad : Array String := #[]
   if pub.size != expectedPub then
@@ -2176,8 +2182,8 @@ run_cmd do
   -- who had already stopped reading the log. So the census asserts, and the header's
   -- cells are bound to these same constants *by the reader arm* (below), which is what
   -- makes the two halves of the defect impossible to fix separately (NB-N4).
-  let expectedThm := 804
-  let expectedDef := 355
+  let expectedThm := 812
+  let expectedDef := 357
   let expectedInduct := 8
   let expectedCtor := 14
   let expectedRec := 8
@@ -4530,6 +4536,24 @@ why it was fixed instead of documented.
 /-- info: 'Codec.uniqSeq_unambiguous_not_congruent' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Codec.uniqSeq_unambiguous_not_congruent
+/-- info: 'Codec.upperByte_eq_self_of_not_lower' does not depend on any axioms -/
+#guard_msgs in
+#print axioms Codec.upperByte_eq_self_of_not_lower
+/-- info: 'Codec.upperByte_idem' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.upperByte_idem
+/-- info: 'Codec.upperByte_lower' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.upperByte_lower
+/-- info: 'Codec.upperByte_toNat' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.upperByte_toNat
+/-- info: 'Codec.upperBytes_idem' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.upperBytes_idem
+/-- info: 'Codec.upperNormalizer' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Codec.upperNormalizer
 /-- info: 'Iso.bind_eq_some' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Iso.bind_eq_some

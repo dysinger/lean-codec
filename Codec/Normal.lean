@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later -/
 
 import Codec.Iso
+import Codec.Codec
 
 /-!
 # Normal forms: the information-free-variation layer
@@ -106,8 +107,22 @@ function.
   Collapsing a whitespace run does **not**: three blanks to one is not a
   `Bytes n → Bytes n` map, and that variation needs a different carrier rather than
   a different normalizer. It is deliberately out of this layer's scope.
-- **It keeps core free of domain leaves.** `[S3]` stands: this module is generic.
-  The concrete ASCII fold lives downstream (`../lean-basen`).
+- **It stops at the whole carrier.** `decodeNormal` takes a `Normalizer S norm` and an
+  `Iso α (Normal S norm)` over the **whole input** `S`. It therefore applies to a buffer,
+  not to a **suffix** of one, and a **mixed** grammar — a case-insensitive hex group
+  beside a case-sensitive literal — is the case it does not reach. That grammar case is
+  the one `basen-uppercase-prepass` grew a hand-rolled byte map for; `Iso.fieldNormal`
+  below is the answer, taking the quotient **per field** at the field's own fixed width.
+  Before that constructor existed, this bullet was the whole answer and it read as a
+  scope note rather than as a gap (`UX-9`, `openspec/reviews/UX-9-DECISION.md`).
+- **It carries one concrete byte map and no format.** `[S3]` says core ships no concrete
+  format, and `upperByte` below is not a violation of it — it is a **byte map**: it knows
+  that `a`–`z` fold to `A`–`Z` and nothing about base 16, base 32 or any grammar that
+  might use them. It lives here because the fold is the only concrete instantiation core
+  needs for its own quotient layer to be testable, and because a consumer building a
+  field-level `Iso` needs it **in `codec`** or it must re-write it (`UX-17`). The base-64
+  exclusion is measured, in `../lean-basen`'s old home for it: case is *data* there, so
+  the map is not a normaliser for that alphabet at all.
 
 ## The obligation on a codec that uses this layer
 
@@ -247,5 +262,77 @@ theorem decodeNormal_encode {S : Type} {α : Type} {norm : S → S} (nz : Normal
     (h : i.apply x = some ⟨s, hfix⟩) : decodeNormal nz i s = some x := by
   rw [decodeNormal_of_fixed nz i s hfix]
   exact (i.law x ⟨s, hfix⟩).1 h
+
+/-! ## A concrete byte map: the ASCII case fold
+
+Moved here from `../lean-basen` (`codec-consumer-surface` §6.1), which reverses
+`basen-uppercase-prepass`'s archived D1 — and that decision **asked for the reversal**:
+it put the fold in `basen` with the rider _"Revisit when a second one appears"_, because
+promoting an abstraction on one instance is the trap that produced seven `:= rfl`
+theorems in `basen-radix` §8.4. `UX-9` is the second instance: a hex group **inside a
+mixed grammar** needs the fold at a **field**, and a consumer of `codec` cannot reach a
+`basen`-internal function at all. `basen` re-exports every name below, so its imports
+and its `upperNormalizer` instance are source-compatible.
+
+**It is a byte map, not a format** (`[S3]`): nothing here knows a radix, a digit set or
+a padding character. What it knows is that `a`–`z` carry no information in an alphabet
+that spells them twice, which is true of RFC 4648's base 16 and base 32 and **false of
+base 64** — `TWFu` and `twfu` are four different bytes, not one value in two
+spellings. So the map is not a normaliser for that alphabet, and a base-64 consumer
+must not reach for it.
+-/
+
+/-- `upperByte c` — the byte for `a`–`z` moved to `A`–`Z`; every other byte fixed. -/
+def upperByte (c : UInt8) : UInt8 :=
+  if 97 ≤ c.toNat ∧ c.toNat ≤ 122 then UInt8.ofNat (c.toNat - 32) else c
+
+/-- The case fold lifted pointwise over a byte string. `Bytes n` in, `Bytes n` out —
+that is what makes it usable as a **field** normaliser, and why the layer's length
+objection does not bite here. -/
+def upperBytes {n : Nat} (s : Bytes n) : Bytes n := fun i => upperByte (s i)
+
+/-- On a byte that is **not** a lowercase letter, `upperByte` is the identity. Stated
+as its own equation so callers never unfold `upperByte` at a `Bool`-valued `if`. -/
+theorem upperByte_eq_self_of_not_lower (c : UInt8)
+    (h : ¬ (97 ≤ c.toNat ∧ c.toNat ≤ 122)) : upperByte c = c := by
+  unfold upperByte
+  rw [ite_eq_right h]
+
+/-- `upperByte`'s value, as the `if` it is defined by. -/
+theorem upperByte_toNat (c : UInt8) :
+    (upperByte c).toNat =
+      (if 97 ≤ c.toNat ∧ c.toNat ≤ 122 then c.toNat - 32 else c.toNat) := by
+  unfold upperByte
+  by_cases h : 97 ≤ c.toNat ∧ c.toNat ≤ 122
+  · have hlt : c.toNat - 32 < 256 := by omega
+    rw [ite_eq_left h, ite_eq_left h, UInt8.toNat_ofNat', Nat.mod_eq_of_lt hlt]
+  · rw [ite_eq_right h]
+    rw [ite_eq_right h]
+
+/-- A lowercase byte is moved into the uppercase range. -/
+theorem upperByte_lower (c : UInt8) (h : 97 ≤ c.toNat ∧ c.toNat ≤ 122) :
+    (upperByte c).toNat = c.toNat - 32 :=
+  by rw [upperByte_toNat, ite_eq_left h]
+
+/-- **The fold is idempotent.** Uppercasing an already-uppercased byte is the
+identity, so `upperBytes` is a normaliser in this module's sense and may be used with
+`decodeNormal` or `Iso.fieldNormal`. -/
+theorem upperByte_idem (c : UInt8) : upperByte (upperByte c) = upperByte c := by
+  by_cases h : 97 ≤ c.toNat ∧ c.toNat ≤ 122
+  · have hv := upperByte_lower c h
+    exact upperByte_eq_self_of_not_lower (upperByte c) (by rw [hv]; omega)
+  · exact congrArg upperByte (upperByte_eq_self_of_not_lower c h)
+
+/-- `upperBytes` is idempotent, pointwise. -/
+theorem upperBytes_idem {n : Nat} (s : Bytes n) :
+    upperBytes (upperBytes s) = upperBytes s := by
+  funext i
+  exact upperByte_idem (s i)
+
+/-- The `Normalizer` instance: the case fold, with its idempotence. Declared a
+`theorem` because `Normalizer` has one `Prop` field, so the structure is a `Prop`
+(`basen` declared it the same way, and this name is the one it re-exports). -/
+theorem upperNormalizer {n : Nat} : Normalizer (Bytes n) upperBytes where
+  idem := upperBytes_idem
 
 end Codec
