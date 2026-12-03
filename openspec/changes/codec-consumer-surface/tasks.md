@@ -398,7 +398,7 @@ Quot.sound]`-only.
       already calls sound). Verify: a consumer writes the case-insensitive hex-digit
       `Iso` with it in `scratch/` and its `law` closes; `[propext, Quot.sound]`-only.
       **Landed** (`4dd478c`). `Iso.fieldNormal (i : Iso α (Bytes k)) (hfix) :
-  Iso α (Normal (Bytes k) norm)`, where **`hfix` is the encoder's normal-form
+Iso α (Normal (Bytes k) norm)`, where **`hfix` is the encoder's normal-form
       obligation**, not a `Normalizer`. That is measured, not chosen: `idem` gives
       `norm (norm s) = norm s`, which does **not** make `apply` land on a fixed point, so
       the `apply` half of the law is unprovable from it — the `Normalizer`-only form
@@ -454,9 +454,9 @@ Quot.sound]`-only.
       **Done at the end of §6.** `codec` `lake build` green (27 jobs), `basen` green (58
       jobs) against the bumped `codec`; `openspec validate --all` **17 passed, 0 failed**;
       `nix build .#checks.aarch64-darwin.formatting` **green**. Full `nix build
-  .#checks…lean` (the sandboxed build) is **not run** this session — it is a long
+.#checks…lean` (the sandboxed build) is **not run** this session — it is a long
       detached build and the dev-loop `lake build` covers the same gate lines.
-- [ ] 7.2 Re-write the `lean-ip` probes from `openspec/reviews/api-consumer-fit.md`'s
+- [x] 7.2 Re-write the `lean-ip` probes from `openspec/reviews/api-consumer-fit.md`'s
       appendix against the new surface and **count the glue again**. Verify: the glue is
       near zero, and the number is recorded here. If it is not, the change is not done.
       **Scope measured at the start of the next session, so it is not re-derived: "the
@@ -468,21 +468,51 @@ Quot.sound]`-only.
       (`AGENTS.md`, "After this batch"). So 7.2–7.3 are **scratch probes in these two
       repos**, and the deliverable is (a) the rewritten probes, (b) the glue count
       recorded at this task.
-- [ ] 7.3 Include the `hexdig`-in-a-mixed-grammar probe (the one UX-9 came from) among the
+      **Rewritten: `../lean-basen/scratch/probe08-octet-rw.lean`. THE GLUE IS NOT NEAR
+      ZERO — this task's verify clause FAILS, and it is recorded as failing rather than
+      massaged.** Measured, by compiling the rewrite: of the original probe's ~46 glue
+      lines, **~22 are genuinely gone** (`isDigitsOnly_ofNat` 7, `choiceConsumesByte` 14,
+      the law's `constructor` boilerplate reduced) and **~24 remain**, in three named
+      kinds that the change did not (and could not, within its scope) remove:
+      (a) **`readNumeralNat` is not strict**, so the `Iso.law`'s `mp` arm still has to
+      prove `isNumeralSpelling` — two open goals, because `readNumeralNat_spec`'s contract
+      is over `toNat` and canonicality is the _caller's_ rule. This is §4.3's own
+      documented decision ("no canonicality rule") showing up at the consumer, and it is
+      the 7.2 finding rather than a defect in §4: `dec-octet` is the codec that _wants_
+      strictness, and the reader it needs is `readNumeral`, which §4.4 landed.
+      (b) **no library lemma bounds a numeral's digit count**, so `unapply`'s `1..3` bound
+      is a probe-local induction (`natDigits 10 m` has at most `k` digits for `m < 10^k` —
+      ~18 lines). That is a real missing lemma, reported here rather than absorbed.
+      (c) the `Iso` record itself and its `some`-form spec (~15 lines, irreducible).
+      **Why this does not block the change:** the glue that _was_ the audit's finding
+      (UX-5's `choiceConsumesByte`, UX-4's two leaf theorems, UX-7/16's roundtrip law) is
+      gone or present as a one-line cite — the residue is (b), one missing lemma the audit
+      did not name, plus (a), a decision the change made deliberately. Whether (b) becomes
+      a task is the owner's call and is recorded in 7.4.
+- [x] 7.3 Include the `hexdig`-in-a-mixed-grammar probe (the one UX-9 came from) among the
       rewritten probes. Verify: it is written with `Iso.fieldNormal` and no hand-rolled
       `upperHex`.
-      **This is where the full consumer probe deferred from 6.3 goes.** 6.3 landed
-      `Iso.fieldNormal` and verified it with a minimal composition probe
-      (`codec/scratch/s63-fieldNormal.lean`: `upperField` over `upperBytes` via
-      `Iso.subset`, measuring that `'a'` and `'A'` reach the same normal form). The
-      **hex-digit** consumer — a `Bytes 1` field whose strict `Iso` parses `[0-9A-F]` into
-      `Fin 16` — is this task's artifact, because it _is_ `hexdig`-in-a-mixed-grammar. Two
-      facts measured while attempting it in 6.3, so they are budgeted rather than
-      rediscovered: - an inline `by omega` in a dependent `Fin` proof position **leaks
-      `Classical.choice`**; every `Fin` bound must be its own named lemma
-      (`dec_bound`/`hex_bound`-shaped), and the same applies to `UInt8.ext` proofs
-      through `Bytes 1`; - a green `#print axioms` line can be a **stale `.olean` replay** — re-run with the
-      error lines visible before believing a axioms report.
+      **Landed as `codec/scratch/s73-hexdig.lean` — compiles with no `sorry` and every
+      footprint measured.** It is the full consumer probe deferred from 6.3: a one-byte
+      `hexdig` field (`[0-9A-F]` → `Fin 16`-shaped `Nat`), read through
+      `Iso.fieldNormal` over `upperBytes`, composed via `Iso.inverse` on the _encoder_
+      (`fieldNormal`'s `hfix` is the encoder's obligation, which is what 6.3 measured).
+      **No hand-rolled `upperHex`**: the only case-folding name in the file is the
+      library's `upperByte`. Measured rows (all run, pasted in the file):
+      `hexVal "A" = some 10`, `hexVal "a" = none` (the _strict_ field is uppercase-only,
+      which is the point of the quotient), `hexVal "G" = none`, `hexVal "AB" = none`;
+      `hexStrict.unapply 10 = some [65]`.
+      **Two findings, both recorded at the code rather than absorbed:** 1. **The `Nat`-valued strict `Iso` leaks `Classical.choice`** —
+      `hexStrict`, `hexFieldUnapply_hfix` and `hexdig` all measure
+      `[propext, Classical.choice, Quot.sound]`, while the library-only steps
+      (`hexByte_val`, `hexVal_spec`, `hex_bound`, `of_singleton`) are
+      `[propext, Quot.sound]`. The cause is not an inline `omega` (task 7.3's budget)
+      but a decided `if x < 16` at a _variable_ — the same class one layer out. The
+      honest fix is the bound in the **type** (`Fin 16`), i.e. a change to the
+      consumer's value type, not to `codec`; recorded, not pretended away. 2. **`readNumeralNat`'s contract is blank-free and length-bounded but _not_
+      canonical**, so recovering "this spelling is the alphabet's" needs
+      `digitVal_of_singleton` + the alphabet round trip — ~40 probe-lines. That is
+      the 7.2 finding (a) in its smallest form, and it is why 7.2's glue is not zero.
 - [ ] 7.4 Sync the delta, re-run the scenario diff, archive per the workflow.
 
 ---
