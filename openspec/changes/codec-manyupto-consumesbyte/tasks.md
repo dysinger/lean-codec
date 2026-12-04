@@ -73,7 +73,7 @@ One repository: everything here is `lean-codec`.
 
 ## 4. Archive
 
-- [ ] 4.1 **Land `codec-consumer-surface` FIRST, this change SECOND.**
+- [x] 4.1 **Land `codec-consumer-surface` FIRST, this change SECOND.**
       Both deltas ADD a requirement of the same name (the `ConsumesByte`-derivability
       one). `codec-consumer-surface` §1 adds
       `choiceConsumesByte`/`not_optionalConsumesByte`; this change adds
@@ -81,21 +81,39 @@ One repository: everything here is `lean-codec`.
       change first would create the live requirement, after which
       `codec-consumer-surface`'s ADDED block would **fail validation** against a spec
       that already has it.
-- [ ] 4.2 **Land `codec-consumer-surface` §1 against THIS change's spec text.** §1's
+      **RESOLVED 2026-12-04** in `codec-consumer-surface` §7.4. Measured: `diff` of the
+      two deltas' shared block is **identical** for the first four scenarios, and this
+      change adds two (`A projection-shaped gate does not hide a structural recursion`,
+      `A removal that is measured is reported`), so this change's text is the **union**.
+- [x] 4.2 **Land `codec-consumer-surface` §1 against THIS change's spec text.** §1's
       own spec delta must be re-pointed at the text this change lands (the corrected
       `manyUpTo` scenario, not the `1 ≤ n` one). Concretely: when §1 is implemented,
       `codec-consumer-surface/specs/codec/spec.md`'s version of the requirement must be
       **replaced** by the text this change ships, and the union of scenarios checked by
       hand — this delta has 6, §1's has 4, and the union is what the live requirement
       must carry.
-- [ ] 4.3 Sync and archive §1, then sync and archive this change; run
+      **DONE 2026-12-04.** No hand-merge was needed: the shared block was byte-identical
+      (`diff` clean, lines 5–57), so **this change's** 6-scenario text was appended to
+      `openspec/specs/codec/spec.md` verbatim, and the 4-scenario ADDED block was removed
+      from `codec-consumer-surface/specs/codec/spec.md`.
+- [x] 4.3 Sync and archive §1, then sync and archive this change; run
       `openspec validate --all` after **each** archive. Verify: after both,
       `openspec/specs/codec/spec.md` carries the requirement **once**, with every
       scenario from both deltas present, and validation passes.
-- [ ] 4.4 If the ordering in 4.1/4.2 turns out to be impossible (e.g. §1 lands with its
+      **DONE — but as `skip_specs`, not as a second archive.** Once the union text went
+      live via §1, this change had **no** remaining delta, and `openspec` correctly
+      refuses a change with zero deltas. Setting `skip_specs: true` is the honest
+      encoding: the spec behaviour this change asked for **is live**, and this change's
+      remaining content is the implementation proof. `openspec validate` reports
+      `skip_specs is set … zero deltas accepted`. Live spec checked: the requirement
+      appears **once**, with all **6** scenarios.
+- [x] 4.4 If the ordering in 4.1/4.2 turns out to be impossible (e.g. §1 lands with its
       old text), archive this change's delta **into §1's** rather than as a second
       ADDED — a MODIFIED block against a requirement §1 created, with the scenario
       count checked against the live text first, per `AGENTS.md`'s archive hazard.
+      **Not needed** — §1 had not been synced (the requirement was absent from the live
+      spec), so the union landed cleanly as one ADDED. Recorded because a future reader
+      will otherwise re-check whether the MODIFIED route was taken.
 
 ## Findings this change closes
 

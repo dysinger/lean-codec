@@ -531,9 +531,21 @@ Iso α (Normal (Bytes k) norm)`, where **`hfix` is the encoder's normal-form
          which is why it is a question.
       3. **Amend 7.2's verify clause** to the measured decomposition, then archive.
 
-      **Archive order is unchanged and independent of the choice**: `codec-manyupto-consumesbyte`
-      archives first (its `tasks.md` §4), then `gate-universe-closure`, `paper-attribution-closure`,
-      `codec-diagnostics-and-split`, `performance-honesty`, `codec-consumer-surface`.
+      **Archive order is unchanged and independent of the choice.** CORRECTED 2026-12-04: this
+      line used to say `codec-manyupto-consumesbyte` archives first, which contradicted that
+      change's own `tasks.md` §4.1 in bold ("Land `codec-consumer-surface` FIRST, this change
+      SECOND") — and §4.1 is the one with the argument, so it wins. Measured, not re-derived:
+      both deltas ADD the requirement `ConsumesByte` is derivable for every combinator a
+      grammar composes`; `diff` of their shared block is **identical** for the first four
+      scenarios and `codec-manyupto` adds two, so its text is the **union** and is what the
+      live spec must carry.
+
+      **Archive order: `codec-consumer-surface` §1 first, `codec-manyupto-consumesbyte`
+      second** (its §4.2/§4.3), then `gate-universe-closure`, `paper-attribution-closure`,
+      `codec-diagnostics-and-split`, `performance-honesty`, and this change's remainder last.
+      Both files must agree on this, which is why the correction is recorded here rather than
+      silently applied: two documents naming an order and nothing comparing them is the
+      defect class this repo has recorded for three rounds.
       Pre-archive routine: re-run the live spec's scenario count against the deltas
       (the MODIFIED-block hazard), `openspec validate --all`, and
       `nix build .#checks.aarch64-darwin.formatting` on the **git tree**.
