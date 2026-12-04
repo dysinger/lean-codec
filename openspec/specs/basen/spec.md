@@ -595,87 +595,43 @@ seam is introduced: this package is pure Lean.
 
 ### Requirement: A numeral denotes a number
 
-`basen` SHALL provide a radix-generic conversion between a numeral — a sequence of digit
-bytes — and the number it denotes, as **one** definition serving every radix whose alphabet
-the layer recognises, rather than a per-base derivation.
+`basen` SHALL provide, per radix, a digit-value function and a fold from digit bytes to
+`Nat`, the fold SHALL agree with the per-base block isomorphism on the block's own
+alphabet, and the package SHALL also provide a reader parameterised by the grammar's
+arity rather than by the radix's canonicality.
 
-**The layer SHALL state two distinct claims, and SHALL NOT conflate them.** A radix may be:
-
-- **digit-served** — the digit-value function knows its alphabet; or
-- **positional** — the alphabet has a fixed width, so `toNat b ds` is `Σ dᵢ · bⁱ` over the
-  digits in most-significant-first order and `ofNat` emits a minimal fixed-radix numeral.
-
-Every positional radix SHALL be digit-served. The converse SHALL NOT be claimed: a radix
-whose numeral is **terminator-delimited** rather than fixed-width is digit-served without
-being positional, and the positional laws (`ofNat`/`toNat` round-trip, minimality, the
-`numeralIso` quotient) SHALL NOT be applied to it.
-
-For every **positional** radix the layer SHALL consist of a digit-value function, a fold
-from a digit sequence to a `Nat`, and its inverse producing canonical digits. The fold SHALL
-be the value of the numeral: `toNat b ds` is `Σ dᵢ · bⁱ` over the digits in
-most-significant-first order.
-
-The positional radices are **`2 ≤ b ≤ 64`**, exactly seven, and the bound SHALL be stated by
-the requirement rather than left to a signature, because `b = 1` is not a positional radix
-and `ofNat 1` has no canonical finite numeral. The digit-served set additionally includes
-**128**, whose alphabet is **total over bytes**: every byte is a digit, its value being that
-byte's low seven bits. Radix 128 therefore has no emitter of its own and no positional
-structure — its digits are chosen by the data rather than emitted by a canonical encoder,
-which is what makes it servable by a run and not by `numeralIso`.
-
-The seven per-base digit-value functions SHALL be proved equal to the single digit-value
-function at their radix — the **decode** direction. **The encode direction is not unified**:
-radix 2's inverse map (`valToBit`) carries a deliberately non-injective fallback and SHALL NOT
-be rewritten. At radices 4 and 8 the inverse maps are `48 + d` and **injective**, so an
-agreement law is provable there and is a bonus rather than an obligation.
-
-A radix's alphabet SHALL be either a **proper window** — some bytes are not digits, and a
-sequence containing one SHALL yield `none` rather than a partial conversion — or **total
-over bytes**, in which case every byte is a digit and the rejection obligation does not
-apply. The seven positional radices are the former; radix 128 is the latter, its digit
-value being the byte's low seven bits.
-
-The empty sequence is **not** the canonical spelling of zero at any positional radix —
-`ofNat b 0` is the base's single zero digit — but the fold's base case is `some 0`, so
-**`toNat b [] = some 0`**. That is a by-product of the recursion, not a convention: nothing
-in this layer treats `[]` as a numeral. The normaliser rejects it (`trimFor b [] = none`),
-`isNumeral b [] = false`, `normF b []` replaces it with the zero numeral, and every `Iso`
-path goes through the normaliser. `toNat b` of the zero digit is `some 0` as well, so the
-fold — not the layer — admits two spellings of zero, and the quotient of the requirement
-below has one element for them.
+`digitVal b c` SHALL be the single digit-value function for every radix — not a family of
+per-base lookups — and `toNat b ds` SHALL be its fold.
 
 #### Scenario: A numeral converts to its value
 
-- **WHEN** the generic fold is applied to a valid digit sequence in a given radix
-- **THEN** the result is the number that numeral denotes, so that base-10 `"300"` yields
-  `300` and base-2 `"01100001"` yields `97`.
+- **WHEN** a numeral's digit bytes are folded by `toNat` at its radix
+- **THEN** the result is its numeric value: `toNat 10 "255" = some 255`.
 
 #### Scenario: One digit-value function serves every radix
 
-- **WHEN** any base's own digit-value function is inspected
-- **THEN** it is proved equal to the generic function at that radix, so no base's
-  digit-value function can disagree with the generic one.
-
-  **Scope of that claim.** It is about the seven _digit-value functions_ (`bitVal`,
-  `quartetVal`, `octToVal`, `hexToNibble`, `b32ToVal`, `b64ToVal`, `digVal`) and nothing
-  else. Base 16 additionally carries a case-pre-pass decoder (`decodeHexFold`) which accepts
-  `"6f"` where `digitVal 16 'f'` is `none`; that is a _superset_ of the generic alphabet
-  applied after it, and is the requirement above's subject, not this one's.
+- **WHEN** the digit-value function is inspected across the seven radices
+- **THEN** it is one function, `digitVal`, applied at different radices — not seven
+  per-base lookups.
 
 #### Scenario: An out-of-alphabet digit is rejected
 
-- **WHEN** the fold is applied to a sequence containing a byte outside the radix's alphabet
-  (the digit `"9"` in radix 8, or `"G"` in radix 16)
-- **THEN** the result is `none`, and it is not partially converted.
+- **WHEN** `digitVal` meets a byte outside the radix's alphabet
+- **THEN** it yields `none` and the fold rejects the numeral.
 
 #### Scenario: A terminator-delimited radix is served but not positional
 
-- **WHEN** radix 128 is presented to the layer
-- **THEN** its digit-value function recognises its alphabet, so the radix is
-  **digit-served**, but it is **not** positional: it carries no `ofNat`/`numeralIso`
-  round-trip, and passing it where a positional radix is required is a type error rather
-  than a silent wrong answer — because the positional predicate has seven constructors and
-  radix 128 is not among them.
+- **WHEN** base64's alphabet is used with `digitVal`
+- **THEN** the digits are recognised (`ServesDigits`) while the radix is not positional
+  (`IsRadix` is false at 128), and the two facts are kept distinct rather than coerced.
+
+#### Scenario: A wire grammar's arity is the reader's parameter
+
+- **WHEN** a consumer reads a 1-to-4-digit hex group or a bounded decimal run
+- **THEN** `readNumeralDigits`/`readNumeralNat` apply, with the arity and (where the
+  grammar has one) the value bound as the parameters, and **no** canonicality rule is
+  imposed. Before this requirement the only reader available rejected `"0007"`, so a
+  consumer of any non-decimal grammar had to bypass the library.
 
 ### Requirement: A number is its canonical numeral modulo information-free variation
 
@@ -715,6 +671,15 @@ spelled from the alphabet only — **and** the lax fold yields `n`; and `none` o
 satisfy it without saying which number is produced. The lax fold and the quotient law are
 unchanged; the strict reader is added beside them, because folding the two into one
 operation would make the lax path reject input it must accept.
+
+**The predicate names SHALL describe what they test, because the current names do not.**
+`isCanonical` holds of a **fixed point** of `trimFor` — the quotient's representative — so
+`isCanonical 10 "007"` is `false`: `"007"` _reaches_ the canonical form rather than being
+it. A name that reads as "is this an acceptable numeral" and means "is this the reduced
+form" misled this project's own implementation session twice. The reduced-form predicate
+SHALL be named `isReduced`, the lax spelling predicate `isNumeralSpelling`, and the
+canonicality rule SHALL be documented as a **decimal** convention rather than a property
+of numerals.
 
 #### Scenario: Three spellings are one value
 
@@ -761,6 +726,21 @@ operation would make the lax path reject input it must accept.
   spelled from the alphabet only?". Neither is stricter than the other. The reader's
   contract SHALL be stated over an explicit `some`: it yields `some n` exactly when
   `isDigitsOnly` holds **and** the lax fold yields `n`.
+
+#### Scenario: A predicate's name matches what it tests
+
+- **WHEN** a consumer reads the name `isReduced` at radix 10 applied to `"007"` and `"7"`
+- **THEN** it is `false` for `"007"` and `true` for `"7"`, and a reader who expected
+  "is this a legal numeral" is not misled, because `isNumeralSpelling` is the name for
+  that question and both are documented side by side. The old names remain exported as
+  aliases so no consumer breaks.
+
+#### Scenario: The decimal convention is not applied to a hex grammar
+
+- **WHEN** a consumer reads a hex group with `readNumeralDigits 16`
+- **THEN** `"0007"` is accepted, while `numeralText 16` on the same bytes rejects it, and
+  both behaviours are documented as intended: the canonicality rule is `dec-octet`'s, not
+  `hexdig`'s.
 
 ### Requirement: The block isomorphisms are tied to the generic fold
 
@@ -1100,3 +1080,41 @@ runtime radix index — there remains no `Base` inductive and no `encode (b : Ba
 - **THEN** each takes the base's own value as an argument; none takes a `Nat` radix, a
   `Base` constructor, or any other runtime index. A consumer selects a base by holding a
   different value, exactly as it does today.
+
+### Requirement: A numeral reader is parameterised by the grammar's arity, not by the radix's canonicality
+
+`basen` SHALL provide a numeral reader whose contract is **the digits and the arity**,
+with no canonicality rule, because the wire grammars a text parser meets are not
+positional-decimal and do not forbid a leading zero.
+
+`numeralText` imposes `trimFor`'s canonicality at **every** radix, so
+`numeralText 16 "0007"` is `none` — while `"0007"` is a legal IPv6 group, and RFC 3986's
+`hexdig` production has no leading-zero rule at all. The strict reader built for text
+parsers therefore could not be used by the parser for the internet's second-commonest
+numeral, and the workaround a consumer must write bypasses the library entirely.
+
+The canonicality rule SHALL remain available, and its scope SHALL be stated at the
+declaration: it is a **decimal** convention (`dec-octet` forbids a leading zero), not a
+property of numerals.
+
+#### Scenario: A hex group with leading zeros reads
+
+- **WHEN** `readNumeralDigits 16 4` is applied to the bytes of `"0007"`
+- **THEN** the result is `some 7`. The arity is checked (1 to 4 digits) and the
+  alphabet is checked, and no canonicality rule is applied.
+
+#### Scenario: A decimal octet is bounded by the caller, not the library
+
+- **WHEN** `readNumeralNat 10 3 255` is applied to the bytes of `"010"`
+- **THEN** it is rejected — because `"010"` is not the canonical decimal spelling — and
+  the same call on `"255"` yields `some ⟨255, _⟩` and on `"256"` rejects on the **value
+  bound**. The reader is the grammar's, and `dec-octet`'s own rules are stated where a
+  consumer meets them.
+
+#### Scenario: The canonical reader's scope is stated at its declaration
+
+- **WHEN** a consumer reads `numeralText`'s docstring
+- **THEN** it says that its canonicality rule is a positional-decimal convention, that
+  it is therefore **not** the reader for `hexdig` or for any non-decimal wire
+  production, and it names `readNumeralDigits` as the alternative. The reader is not
+  removed; its domain is made explicit.
