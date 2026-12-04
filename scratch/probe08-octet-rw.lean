@@ -67,44 +67,19 @@ def octetIso : Iso (List UInt8) (Fin 256) where
       · rcases Nat.eq_zero_or_pos (x : Nat) with h0 | hpos
         · rw [h0, ofNat_zero_eq]; simp
         · exact ofNat_ne_nil IsRadix.b10 (by omega)
-      · -- `ofNat 10 x` is at most three bytes. **No library lemma bounds a numeral's
-        -- digit count** (`grep natDigits_length` finds none), so this is the probe's own
-        -- arithmetic: `natDigits 10 m` keeps dividing by ten, and `m < 256 < 10^3`.
-        have hx256 : (x : Nat) < 256 := x.isLt
-        unfold ofNat
-        by_cases h0 : (x : Nat) = 0
-        · rw [ite_eq_left h0]; simp
-        · rw [ite_eq_right h0, List.length_map]
-          -- **General form**: a numeral below `10^k` has at most `k` digits. (A decimal
-          -- constant would not induct — the quotient's bound must shrink with it.)
-          have hkey : ∀ k m : Nat, m < 10 ^ k → (BaseN.Radix.natDigits 10 m).length ≤ k := by
-            intro k
-            induction k with
-            | zero =>
-                intro m hm
-                rw [Nat.pow_zero] at hm
-                rw [Nat.lt_one_iff.mp hm, BaseN.Radix.natDigits]; simp
-            | succ k ih =>
-                intro m hm
-                by_cases hm0 : m = 0
-                · subst hm0; rw [BaseN.Radix.natDigits]; simp
-                · have hlt : m / 10 < m := by
-                    apply Nat.div_lt_self
-                    · exact Nat.pos_of_ne_zero hm0
-                    · omega
-                  have hq : m / 10 < 10 ^ k := by
-                    rw [Nat.pow_succ] at hm
-                    omega
-                  rw [BaseN.Radix.natDigits_eq (BaseN.Radix.IsRadix.b10) m hm0,
-                    List.length_append, List.length_singleton]
-                  have := ih (m / 10) hq
-                  omega
-          -- `256 ≤ 10^3`, so three digits suffice for a `Fin 256`
-          have h3 : (x : Nat) < 10 ^ 3 := by
-            show (x : Nat) < 1000
-            omega
-          have h3' : (BaseN.Radix.natDigits 10 (x : Nat)).length ≤ 3 := hkey 3 (x : Nat) h3
-          exact h3'
+      · -- `ofNat 10 x` is at most three bytes. This used to be an ~18-line inline
+        -- induction (`∀ k m, m < 10^k → (natDigits 10 m).length ≤ k`), because no library
+        -- lemma bounded a numeral's digit count. **It does now**:
+        -- `BaseN.Radix.natDigits_length_le`, landed by `codec-consumer-surface` §7.4 as
+        -- residue (b) of this very probe. One citation replaces the induction.
+        have h3 : (x : Nat) < 10 ^ 3 := by
+          show (x : Nat) < 1000
+          omega
+        by_cases hx0 : (x : Nat) = 0
+        · rw [hx0, ofNat_zero_eq]; simp
+        · unfold ofNat
+          rw [ite_eq_right hx0, List.length_map]
+          exact BaseN.Radix.natDigits_length_le IsRadix.b10 3 (x : Nat) h3
       · exact toNat_ofNat IsRadix.b10 _
 
 /-- The grammar: 1..3 decimal digits, the same `choice` as before. -/
@@ -125,5 +100,28 @@ theorem octetConsumesByte : ConsumesByte octet := by
   intro p hp
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl <;> exact countSuccConsumesByte _ (satisfyConsumesByte _) _
+
+
+/-! ## Measured glue count — 2026-12-04, `codec-consumer-surface` §7.4
+
+`tasks.md` 7.2 recorded ~22 of ~46 glue lines gone and ~24 remaining, in two causes.
+Residue (b) is now **closed**: `BaseN.Radix.natDigits_length_le` exists (pinned,
+`[propext, Quot.sound]`), and this file cites it instead of proving the induction, which
+removed the ~18-line `hkey` block. Re-measured here by counting rather than estimating:
+
+| part | lines | status |
+| --- | --- | --- |
+| residue (b) `hkey` induction | 18 | **gone — now 1 cited line** |
+| residue (a) the `hsl` block | 9 | **remains**, both leaves `sorry` |
+| `octetIso` record + `some`-form spec wrapper | ~12 | irreducible |
+| `octetConsumesByte` | 8 | shaped as one `choiceConsumesByte` cite |
+
+**Residue (a) is a scope fact, not a missing lemma, and it stays open on purpose.**
+`eq_ofNat_of_toNat` requires `ds` strict (`isNumeralSpelling`); `readNumeralNat` is
+deliberately lax, so `"010"` reads as `10` and is *not* `ofNat`'s output. This probe's
+field is the lax reading. A consumer wanting the strict field uses `readNumeral`
+(§4.4), which is a **different codec** — so closing this `sorry` would change what the
+probe measures rather than finish it. Recorded at the goal, not absorbed.
+-/
 
 end Scratch

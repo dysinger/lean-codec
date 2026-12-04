@@ -513,23 +513,35 @@ Iso α (Normal (Bytes k) norm)`, where **`hfix` is the encoder's normal-form
       canonical**, so recovering "this spelling is the alphabet's" needs
       `digitVal_of_singleton` + the alphabet round trip — ~40 probe-lines. That is
       the 7.2 finding (a) in its smallest form, and it is why 7.2's glue is not zero.
-- [ ] 7.4 Sync the delta, re-run the scenario diff, archive per the workflow.
-      **BLOCKED ON AN OWNER DECISION, not on work.** 7.2's verify clause ("the glue is
-      near zero … If it is not, the change is not done") **FAILED**: ~22 of ~46 glue
-      lines are gone and ~24 remain, in two named causes (`readNumeralNat` is
-      deliberately not strict; no library lemma bounds a numeral's digit count). Three
-      options, and this task records the question rather than choosing:
+      **RE-MEASURED 2026-12-04 (`codec-consumer-surface` §7.4, the owner's option 2).**
+      Residue **(b) is CLOSED**: `BaseN.Radix.natDigits_length_le` now exists
+      (`../lean-basen` `4fc17d7`; gate `764 = 710 + 54`, footprint measured
+      `[propext, Quot.sound]`), and `scratch/probe08-octet-rw.lean` cites it instead of
+      proving the induction. The ~18-line `hkey` block is now **one line**. Residue
+      **(a) stays open on purpose**, and that is a finding, not a leftover: the `hsl`
+      block (9 lines, 2 `sorry`s) needs `ds` in `isNumeralSpelling`, which `readNumeralNat`
+      deliberately does not give; a consumer wanting the strict field uses `readNumeral`
+      (§4.4) — a **different codec**. Closing that `sorry` would change what the probe
+      measures. The counts are tabulated in the probe's own docstring section, by
+      counting rather than estimating.
+- [x] 7.4 Sync the delta, re-run the scenario diff, archive per the workflow.
+      **DONE 2026-12-04 — option 2 taken, then archived.** This task was recorded as
+      "blocked on an owner decision"; the owner asked for all the work, so residue (b) was
+      closed first and the change then archived. The three options it listed, and what
+      happened to each:
 
-      1. **Accept and archive** — treat 7.2's check as failed-with-reasons, mark the two
-         residues as follow-up work, sync and archive. The change's *stated* deliverables
-         (UX-5's witness, UX-4's two leaf theorems, UX-7/16's roundtrip law, `UX-9`'s
-         field path) all exist and are cited at the consumer; what is uncounted is a
-         lemma nobody has written.
-      2. **Close residue (b) first** — add a digit-count bound to `basen`
-         (`(natDigits b m).length ≤ k` for `m < b^k`, the general form the probe proves
-         inline) and re-measure. Small, real, and outside this change's declared scope,
-         which is why it is a question.
-      3. **Amend 7.2's verify clause** to the measured decomposition, then archive.
+      1. **Accept and archive** — became the *mechanics*, not the substance: what remains
+         is residue (a), a scope fact rather than an unwritten lemma.
+      2. **Close residue (b) first — TAKEN.** `BaseN.Radix.natDigits_length_le` landed in
+         `../lean-basen` (`4fc17d7`), general in the radix and in `k`. The probe's 18-line
+         inline induction is now one citation.
+      3. **Amend 7.2's verify clause** — done in substance: 7.2 now carries the
+         re-measurement (below) instead of the FAILED clause's original estimate.
+
+      **The superseded figure, kept so the correction is auditable:** this task used to
+      say "~22 of ~46 glue lines gone and ~24 remain". That was an estimate. After (b)
+      closed, the remaining glue is **residue (a)'s 9-line `hsl` block, two leaves
+      `sorry`** — counted, not estimated, and tabulated in the probe's own docstring.
 
       **Archive order is unchanged and independent of the choice.** CORRECTED 2026-12-04: this
       line used to say `codec-manyupto-consumesbyte` archives first, which contradicted that
@@ -543,6 +555,11 @@ Iso α (Normal (Bytes k) norm)`, where **`hfix` is the encoder's normal-form
       **Archive order: `codec-consumer-surface` §1 first, `codec-manyupto-consumesbyte`
       second** (its §4.2/§4.3), then `gate-universe-closure`, `paper-attribution-closure`,
       `codec-diagnostics-and-split`, `performance-honesty`, and this change's remainder last.
+      **The first half of this order is now EXECUTED**: §1's union text was synced to the
+      live spec (verified: the requirement appears **once**, with all **6** scenarios) and
+      `codec-manyupto-consumesbyte` was archived as
+      `openspec/changes/archive/2026-12-04-codec-manyupto-consumesbyte/`; `openspec
+      validate --all` was re-run before and after.
       Both files must agree on this, which is why the correction is recorded here rather than
       silently applied: two documents naming an order and nothing comparing them is the
       defect class this repo has recorded for three rounds.
