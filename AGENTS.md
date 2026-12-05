@@ -2245,10 +2245,21 @@ the required order in the later change's `tasks.md`.
 
 ## Skills
 
-- Global Lean theorem-proving skill: `lean4` (official).
-- Our supplement (project layout, proving-over-primitives, `partial`/coinduction
-  lessons, the `Classical.choice` and `omega`-modulo traps above): global skill
-  `lean`. It holds **only the generic half** — keep it that way.
+**Three separate Lean skill repos are installed, with three different owners. Keep them straight
+— this listing was wrong until 2026-12-04, and the wrong listing is what sent a session's
+lessons to the wrong place.**
+
+| dir            | remote                      | owner                                  | what it is                                                                                                                                                                                |
+| -------------- | --------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lean`         | `dysinger/lean-skills`      | **ours** — every commit is the owner's | **our supplement**: project layout, proving-over-primitives, `partial`/coinduction, the `Classical.choice` and `omega`-modulo traps. **This is where generic lessons from this repo go.** |
+| `leanprover`   | `leanprover/skills`         | the Lean org (public, **not ours**)    | the official family: `lean-pr`, `lean-bisect`, `lean-proof`, `lean-mwe`, `mathlib-*`, `lean4-setup`                                                                                       |
+| `lean4-skills` | `cameronfreer/lean4-skills` | Cameron Freer (public, **not ours**)   | a third-party plugin skill: `SKILL.md` + ~45 `references/*.md`                                                                                                                            |
+
+**`lean` is the only one of the three we may edit and commit.** A lesson learned here that
+is not about this library belongs there — **not** in `lean4-skills` and **not** in
+`leanprover`, both of which are other people's repos and must not be modified even when they
+sit in a dirty state (report it; do not clean it, do not stage it).
+
 - **`openspec/lean-notes.md` is this project's half of that skill.** It is the
   domain-specific record (`Codec`, `Bytes n`, `relRepeat`, `Suffix`, the Layer-2
   seams) that used to live in the skill's Append; the skill points here. Read it
@@ -2262,17 +2273,18 @@ the required order in the later change's `tasks.md`.
   `codec-review-remediation`: it measured **8** word-for-word duplicates (not 57) and
   corrected the two _note files_' headers. It did not touch this sentence, so the
   "57" and the "still open" survived four weeks in the file that documents the
-  rule against exactly this. Re-measured 2026-11-29 (twice: once after a session that
-  briefly added three generic entries here that belonged only in the skill, and again at
-  the end of the session that added three library entries here and two generic ones to
-  the skill): **246** entries here, **102** in `SKILL.md`, **6** matching on a
-  whitespace-normalised 400-character body — unchanged across both measurements, and
-  close to the 2026-11-02 reading of 8. All three counts are lower bounds. **There is
-  no open task to close here**: the split is done, and the skill genuinely holds its own
-  generic half (the alternative, a repo-single-home and a skill of one pointer, is not
-  wanted).
+  rule against exactly this. **Re-measured 2026-12-04** after this session added four
+  entries here and five to `lean`: **282** entries here, **112** in `lean`'s `SKILL.md`,
+  **8** matching on a whitespace-normalised 400-character body — the same 8 as
+  2026-11-29, so this session added no duplicate. All three counts are lower bounds and
+  all three are pointers to the command, not figures to trust:
+  `grep -c '^- 20' openspec/lean-notes.md` and the same in `lean/SKILL.md`.
+  **There is no open task to close here**: the split is done, and `lean` genuinely holds
+  its own generic half (the alternative, a repo-single-home and a skill of one pointer,
+  is not wanted).
 
 - Lean PR/convention/proof/MWE skills: `lean-pr`, `lean-bisect`, `lean-proof`,
   `lean-mwe`, `mathlib-build`, `mathlib-pr`, `mathlib-review`, `nightly-testing`,
-  `lean4-setup` (all under the `leanprover` skill family).
+  `lean4-setup` (all under the `leanprover` skill family — the _official_ one, per the
+  table above; do not confuse it with `lean` or `lean4-skills`).
 - Nix: the `nix` skill; `devenv`/`devenv-migration` only for actual devenv work.
