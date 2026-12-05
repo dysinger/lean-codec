@@ -8,10 +8,20 @@ from a finding and reach a task.
 
 ## The changesets
 
-**Status 2026-11-29: #1 `docs-truth-closure` LANDED and ARCHIVED**
-(`openspec/changes/archive/2026-11-29-docs-truth-closure/`, 17/17). The next change in
-this order is **#2 `codec-consumer-surface`**. `openspec list --json` remains the
-authority on what is open.
+**Status 2026-12-04: #1 `docs-truth-closure`, #2 `codec-consumer-surface` LANDED and
+ARCHIVED** (`openspec/changes/archive/2026-11-29-docs-truth-closure/`, 17/17; and
+`openspec/changes/archive/2026-12-04-codec-consumer-surface/`, 34/34). The next change in
+this order is **#5 `gate-universe-closure`** — see "The order" below for why its position
+after the first two is the recorded one.
+
+> **Numbering note.** The table's `#` column is the authoring order, not the landing order.
+> The landing order is the numbered list under "The order, and why it is not the table's
+> order", and it is `docs-truth-closure`, `codec-consumer-surface`,
+> `gate-universe-closure`, `paper-attribution-closure`, `performance-honesty`,
+> `codec-diagnostics-and-split`. Two changes not in this table also landed in between
+> (`basen-consumer-surface`, `codec-manyupto-consumesbyte`); the latter could only archive
+> after `codec-consumer-surface` because both ADDED the same requirement. **`openspec list
+--json` remains the sole authority on what is open.**
 
 | #   | change                        | axis                                        | adds proofs? | gate constants    |
 | --- | ----------------------------- | ------------------------------------------- | ------------ | ----------------- |
