@@ -15,8 +15,17 @@ change, because a bad guard and a bad count together are indistinguishable in th
 
 - [ ] 1.1 The `ConstantInfo` census (`Axioms.lean:43,44,50`): give `thmInfo`, `defnInfo`
       and the `induct`/`ctor`/`rec`/`quot` split each an `expected*` constant and throw on
-      disagreement (spec: `codec/axiom-gate` MODIFIED). Verify: `thmInfo 771`→`793`,
-      `defnInfo 348`→`353`; mutate one by one and confirm the build names it.
+      disagreement (spec: `codec/axiom-gate` MODIFIED). Verify: mutate each constant one at a
+      time and confirm the build names it.
+
+      **RE-MEASURED 2026-12-04, do not use the old pair.** This task used to say
+      `thmInfo 771`→`793`, `defnInfo 348`→`353`. Those `from` values were a measurement of a
+      tree two changes old; the gate now prints **`thmInfo 819`, `defnInfo 365`** (quoted from
+      the census line, `lake build`). **Do not paste either figure** — run the gate and read
+      the `constant kinds` line, which is the only current source. The `→` targets were a
+      prediction and were never derivable from a command; treat "the number moves by the
+      declarations this change adds" as the check, not an arithmetic target.
+
 - [ ] 1.2 Bind the two "two numbers" header cells to the census they restate. Verify: a
       one-digit edit to either fails.
 

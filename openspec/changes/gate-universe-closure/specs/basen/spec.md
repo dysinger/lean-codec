@@ -92,7 +92,7 @@ the proof uses it and shows that no law states what it is for.
   value with a different bound is distinguishable by a theorem rather than only by whether
   a proof happens to use it.
 
-### Requirement: The run-value enumeration cannot silently shrink
+### Requirement: One package covers all seven bases
 
 The package SHALL enumerate its run values from **one source**, so that a base without its
 whole-input value is a build failure rather than a shorter list.

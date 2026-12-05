@@ -23,24 +23,32 @@ after the first two is the recorded one.
 > after `codec-consumer-surface` because both ADDED the same requirement. **`openspec list
 --json` remains the sole authority on what is open.**
 
-| #   | change                        | axis                                        | adds proofs? | gate constants    |
-| --- | ----------------------------- | ------------------------------------------- | ------------ | ----------------- |
-| 1   | `docs-truth-closure`          | a number or sentence nothing reads          | no           | **must not move** |
-| 2   | `codec-consumer-surface`      | the six missing definitions `lean-ip` needs | **yes**      | move              |
-| 3   | `paper-attribution-closure`   | claims about `PAPER.md` nothing checks      | no           | **must not move** |
-| 4   | `performance-honesty`         | figures no lane produces                    | no           | must not move     |
-| 5   | `gate-universe-closure`       | what the gate cannot see; spec vs code      | **yes**      | move              |
-| 6   | `codec-diagnostics-and-split` | failure has no position; files too large    | **yes**      | move              |
+**Status column added 2026-12-04** so the table cannot be read as "six things to do":
+
+| #   | change                        | axis                                        | adds proofs? | gate constants    | status                 |
+| --- | ----------------------------- | ------------------------------------------- | ------------ | ----------------- | ---------------------- |
+| 1   | `docs-truth-closure`          | a number or sentence nothing reads          | no           | **must not move** | ✅ archived 2026-11-29 |
+| 2   | `codec-consumer-surface`      | the six missing definitions `lean-ip` needs | **yes**      | move              | ✅ archived 2026-12-04 |
+| 3   | `paper-attribution-closure`   | claims about `PAPER.md` nothing checks      | no           | **must not move** | open 0/15              |
+| 4   | `performance-honesty`         | figures no lane produces                    | no           | must not move     | open 0/22              |
+| 5   | `gate-universe-closure`       | what the gate cannot see; spec vs code      | **yes**      | move              | **open 0/21 — NEXT**   |
+| 6   | `codec-diagnostics-and-split` | failure has no position; files too large    | **yes**      | move              | open 0/26              |
 
 ## The order, and why it is not the table's order
 
-1. **`docs-truth-closure` first.** It makes each `Axioms.lean` header arm read its own
+**Read the ordinals as positions in the ORIGINAL six, not as "how many remain".** As of
+2026-12-04 steps 1 and 2 are **ARCHIVED**, so step 3 is the **next one to start** and
+steps 4–6 follow it. A session that reads "third" as "two archives to go" will look for
+work that is already done. Marked per step below.
+
+1. **`docs-truth-closure` first.** ✅ **ARCHIVED 2026-11-29** (17/17). It makes each `Axioms.lean` header arm read its own
    prose. Every later change moves gate constants, and this is the change that makes the
    move visible instead of silently stale. Landing it first means 2, 5 and 6 move numbers
    **with a check watching**, and it is also the cheapest (prose and arms, no proofs).
-2. **`codec-consumer-surface` second.** It is the one that unblocks the next library. It
+2. **`codec-consumer-surface` second.** ✅ **ARCHIVED 2026-12-04** (34/34). It is the one that unblocks the next library. It
    also _changes_ the numbers that 1 has just made checkable, which is the intended order.
-3. **`gate-universe-closure` third.** Same repos' gates, and it changes one behaviour (the
+3. **`gate-universe-closure` third — ◀ START HERE.** Position 3 of the original six, and
+   the **next change to begin** (0/21). Same repos' gates, and it changes one behaviour (the
    padded base32 block). It must not share a commit with a count change, which is why it
    comes after 1 rather than beside it.
 4. **`paper-attribution-closure` fourth.** Independent of the gate; it reuses the
